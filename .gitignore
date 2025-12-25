@@ -1,0 +1,31 @@
+#don't push setup file
+SETUP.md
+
+# Ignore node_modules
+node_modules/
+
+# Ignore environment variables
+.env
+
+# Ignore config with sensitive data (optional - remove this line if you want to track config.js)
+# config.js
+
+# Ignore logs
+*.log
+npm-debug.log*
+
+# Ignore OS files
+.DS_Store
+Thumbs.db
+
+# Ignore IDE files
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# Ignore test files
+test/
+*.test.js
+

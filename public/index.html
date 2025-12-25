@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MyOwnMail - Email Client</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+    <!-- Retro access gate -->
+    <div id="pin-overlay" class="pin-overlay">
+        <div class="pin-noise"></div>
+        <div class="pin-frame">
+            <div class="pin-header">MYOWNMAIL ACCESS TERMINAL</div>
+            <div class="pin-subhead">ENTER 6-DIGIT ACCESS PIN</div>
+            <div class="pin-cta">"Security is not a product, but a process."</div>
+            <div class="pin-form">
+                <input id="pin-input" type="password" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="off" placeholder="••••••">
+                <button id="pin-submit" class="btn btn-primary">Unlock</button>
+            </div>
+            <div class="pin-status" id="pin-status">Awaiting credentials...</div>
+            <div class="pin-bars">
+                <span></span><span></span><span></span><span></span>
+            </div>
+        </div>
+    </div>
+
+    <div class="container">
+        <header>
+            <h1>📧 MyOwnMail</h1>
+            <p class="subtitle">Send and Receive Emails</p>
+        </header>
+
+        <nav class="tabs">
+            <button class="tab-btn active" onclick="showTab('send')">✉️ Send Email</button>
+            <button class="tab-btn" onclick="showTab('receive')">📬 Inbox</button>
+        </nav>
+
+        <!-- Send Email Tab -->
+        <div id="send-tab" class="tab-content active">
+            <div class="card">
+                <h2>✉️ Compose Email</h2>
+                <form id="send-form">
+                    <div class="form-group">
+                        <label for="fromName">Your Name (Sender):</label>
+                        <input type="text" id="fromName" name="fromName" value="Santosh Regmi" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="fromEmail">Your Email (Sender):</label>
+                        <input type="email" id="fromEmail" name="fromEmail" value="admin@regmisantosh.com.np" required>
+                        <small style="color: #999; font-size: 0.85rem; display: block; margin-top: 5px;">💡 Must match your SMTP credentials</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="to">To:</label>
+                        <input type="email" id="to" name="to" placeholder="recipient@example.com" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="subject">Subject:</label>
+                        <input type="text" id="subject" name="subject" placeholder="Email subject" required>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="message">Message:</label>
+                        <textarea id="message" name="message" rows="10" placeholder="Type your message here..." required></textarea>
+                    </div>
+
+                    <div class="form-group checkbox-group">
+                        <label>
+                            <input type="checkbox" id="isHtml" name="isHtml">
+                            HTML Format
+                        </label>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary">
+                        <span class="btn-text">Send Email</span>
+                        <span class="btn-loader" style="display: none;">Sending...</span>
+                    </button>
+                </form>
+
+                <div id="send-result" class="result" style="display: none;"></div>
+            </div>
+        </div>
+
+        <!-- Receive Email Tab -->
+        <div id="receive-tab" class="tab-content">
+            <div class="card">
+                <div class="inbox-header">
+                    <h2>📬 Inbox</h2>
+                    <div class="inbox-controls">
+                        <div class="category-switch" role="tablist" aria-label="Inbox categories">
+                            <button class="category-btn active" data-category="primary" aria-selected="true">Primary</button>
+                            <button class="category-btn" data-category="social">Social</button>
+                            <button class="category-btn" data-category="promotions">Promotions</button>
+                        </div>
+                        <label for="max-emails">Per page:</label>
+                        <select id="max-emails">
+                            <option value="5">5 emails</option>
+                            <option value="10" selected>10 emails</option>
+                            <option value="20">20 emails</option>
+                            <option value="50">50 emails</option>
+                        </select>
+                        <button onclick="fetchEmails()" class="btn btn-secondary">
+                            <span id="fetch-text">🔄 Refresh</span>
+                            <span id="fetch-loader" style="display: none;">Loading...</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div id="pagination-top" class="pagination" style="display: none;">
+                    <button onclick="loadPage('prev')" id="prev-btn" class="btn btn-secondary">← Previous</button>
+                    <span id="page-info">Page 1 of 1</span>
+                    <button onclick="loadPage('next')" id="next-btn" class="btn btn-secondary">Next →</button>
+                </div>
+
+                <div id="email-list" class="email-list">
+                    <p class="placeholder">Click "Refresh" to load your emails</p>
+                </div>
+
+                <div id="pagination-bottom" class="pagination" style="display: none;">
+                    <button onclick="loadPage('prev')" id="prev-btn-bottom" class="btn btn-secondary">← Previous</button>
+                    <span id="page-info-bottom">Page 1 of 1</span>
+                    <button onclick="loadPage('next')" id="next-btn-bottom" class="btn btn-secondary">Next →</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Email Viewer Modal -->
+        <div id="email-modal" class="modal" style="display: none;">
+            <div class="modal-content">
+                <div class="modal-header">
+                    <h2 id="modal-subject">Email Subject</h2>
+                    <button class="modal-close" onclick="closeEmailModal()">&times;</button>
+                </div>
+                <div class="modal-body">
+                    <div class="email-details">
+                        <div class="email-details-row">
+                            <span class="email-details-label">From:</span>
+                            <span class="email-details-value" id="modal-from"></span>
+                        </div>
+                        <div class="email-details-row">
+                            <span class="email-details-label">To:</span>
+                            <span class="email-details-value" id="modal-to"></span>
+                        </div>
+                        <div class="email-details-row" id="modal-cc-row" style="display: none;">
+                            <span class="email-details-label">CC:</span>
+                            <span class="email-details-value" id="modal-cc"></span>
+                        </div>
+                        <div class="email-details-row" id="modal-bcc-row" style="display: none;">
+                            <span class="email-details-label">BCC:</span>
+                            <span class="email-details-value" id="modal-bcc"></span>
+                        </div>
+                        <div class="email-details-row" id="modal-replyto-row" style="display: none;">
+                            <span class="email-details-label">Reply-To:</span>
+                            <span class="email-details-value" id="modal-replyto"></span>
+                        </div>
+                        <div class="email-details-row">
+                            <span class="email-details-label">Date:</span>
+                            <span class="email-details-value" id="modal-date"></span>
+                        </div>
+                        <div class="email-details-row" id="modal-attachments-row" style="display: none;">
+                            <span class="email-details-label">Attachments:</span>
+                            <span class="email-details-value" id="modal-attachments"></span>
+                        </div>
+                    </div>
+                    
+                    <div class="modal-tabs">
+                        <button class="modal-tab-btn active" onclick="switchModalTab('html')">📄 View Email</button>
+                        <button class="modal-tab-btn" onclick="switchModalTab('text')">📝 Plain Text</button>
+                    </div>
+                    
+                    <div id="modal-html-content" class="modal-email-content">
+                        <iframe id="email-iframe" sandbox="allow-same-origin allow-popups" frameborder="0"></iframe>
+                    </div>
+                    
+                    <div id="modal-text-content" class="modal-email-content" style="display: none;">
+                        <pre id="modal-text"></pre>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <p>MyOwnMail &copy; 2025 | Powered by Node.js &amp; Nodemailer</p>
+        </footer>
+    </div>
+
+    <script src="app.js"></script>
+</body>
+</html>
