@@ -1,3 +1,4 @@
+const net = require('net');
 const Imap = require('imap');
 const { simpleParser } = require('mailparser');
 const config = require('./config');
@@ -12,21 +13,101 @@ const config = require('./config');
  */
 function receiveMail(options = {}) {
   const { maxEmails = 10, markAsRead = false, page = 1, category = 'primary' } = options;
+  const safeMaxEmails = Math.min(Math.max(parseInt(maxEmails, 10) || 10, 1), 100);
+  const safePage = Math.max(parseInt(page, 10) || 1, 1);
 
   return new Promise((resolve, reject) => {
-    // Create IMAP connection
+    // Create IMAP connection (send SNI servername so modern TLS/Gmail returns the real cert)
+    const tlsOptions = config.imap.host && !net.isIP(config.imap.host)
+      ? { servername: config.imap.host }
+      : {};
+
     const imap = new Imap({
       user: config.imap.user,
       password: config.imap.password,
       host: config.imap.host,
       port: config.imap.port,
       tls: config.imap.tls,
-      tlsOptions: { rejectUnauthorized: false }
+      tlsOptions
     });
 
-    const emails = [];
-    let totalMessagesInBox = 0;
-    let alreadyResolved = false;
+    let settled = false;
+    const safeResolve = (value) => {
+      if (!settled) {
+        settled = true;
+        resolve(value);
+      }
+    };
+    const safeReject = (err) => {
+      if (!settled) {
+        settled = true;
+        reject(err);
+      }
+    };
+
+    // Shared fetch handler that awaits all simpleParser promises before resolving
+    function processFetch(fetch, totalMessages) {
+      const parsePromises = [];
+
+      fetch.on('message', (msg, seqno) => {
+        msg.on('body', (stream) => {
+          const parsePromise = simpleParser(stream)
+            .then((parsed) => ({
+              seqNo: seqno,
+              from: parsed.from?.text || 'Unknown',
+              to: parsed.to?.text || 'Unknown',
+              cc: parsed.cc?.text || '',
+              bcc: parsed.bcc?.text || '',
+              replyTo: parsed.replyTo?.text || '',
+              subject: parsed.subject || '(No subject)',
+              date: parsed.date || null,
+              text: parsed.text || '',
+              html: parsed.html || '',
+              messageId: parsed.messageId || '',
+              inReplyTo: parsed.inReplyTo || '',
+              references: parsed.references || [],
+              attachments: parsed.attachments?.map(att => ({
+                filename: att.filename,
+                contentType: att.contentType,
+                size: att.size
+              })) || []
+            }))
+            .catch((err) => {
+              console.error('Error parsing email:', err);
+              return null;
+            });
+
+          parsePromises.push(parsePromise);
+        });
+      });
+
+      fetch.once('error', (err) => {
+        console.error('Fetch error:', err);
+        imap.end();
+        safeReject(err);
+      });
+
+      fetch.once('end', async () => {
+        console.log('\n✅ Done fetching all messages');
+        try {
+          const emails = (await Promise.all(parsePromises)).filter(Boolean);
+          // Sort deterministically newest-first by sequence number
+          emails.sort((a, b) => b.seqNo - a.seqNo);
+          const totalPages = totalMessages > 0 ? Math.ceil(totalMessages / safeMaxEmails) : 0;
+
+          imap.end();
+          safeResolve({
+            emails,
+            total: totalMessages,
+            page: safePage,
+            totalPages
+          });
+        } catch (err) {
+          imap.end();
+          safeReject(err);
+        }
+      });
+    }
 
     // Function to open inbox
     function openInbox(cb) {
@@ -36,164 +117,75 @@ function receiveMail(options = {}) {
     // When connection is ready
     imap.once('ready', () => {
       console.log('📬 Connected to IMAP server...');
-      
+
       openInbox((err, box) => {
         if (err) {
           imap.end();
-          return reject(err);
+          return safeReject(err);
         }
-        const isGmail = /gmail\.com|googlemail\.com/i.test(config.imap.host || '');
 
-        if (isGmail && ['primary', 'social', 'promotions'].includes(String(category).toLowerCase())) {
-          const cat = String(category).toLowerCase();
-          const rawQuery = `in:inbox category:${cat}`;
+        const isGmail = /gmail\.com|googlemail\.com/i.test(config.imap.host || '');
+        const normalizedCategory = String(category || 'primary').toLowerCase();
+
+        if (isGmail && ['primary', 'social', 'promotions'].includes(normalizedCategory)) {
+          const rawQuery = `in:inbox category:${normalizedCategory}`;
           console.log(`🔎 Gmail category search: ${rawQuery}`);
 
-          imap.search([["X-GM-RAW", rawQuery]], (searchErr, uids) => {
+          imap.search([['X-GM-RAW', rawQuery]], (searchErr, uids) => {
             if (searchErr) {
               console.error('IMAP search error:', searchErr);
               imap.end();
-              return reject(searchErr);
+              return safeReject(searchErr);
             }
 
             const sortedUids = (uids || []).sort((a, b) => a - b);
-            totalMessagesInBox = sortedUids.length;
-            console.log(`📧 Total messages in ${cat}: ${totalMessagesInBox}`);
+            const totalEmails = sortedUids.length;
+            console.log(`📧 Total messages in ${normalizedCategory}: ${totalEmails}`);
 
-            if (sortedUids.length === 0) {
+            if (totalEmails === 0) {
               imap.end();
-              alreadyResolved = true;
-              return resolve({ emails: [], total: 0, page, totalPages: 0 });
+              return safeResolve({ emails: [], total: 0, page: safePage, totalPages: 0 });
             }
 
-            const totalEmails = sortedUids.length;
-            const totalPagesCalc = Math.ceil(totalEmails / maxEmails);
-            const endIndex = totalEmails - ((page - 1) * maxEmails);
-            const startIndex = Math.max(0, endIndex - maxEmails);
+            const totalPagesCalc = Math.ceil(totalEmails / safeMaxEmails);
+            const endIndex = totalEmails - ((safePage - 1) * safeMaxEmails);
+            const startIndex = Math.max(0, endIndex - safeMaxEmails);
 
             if (endIndex <= 0) {
               imap.end();
-              alreadyResolved = true;
-              return resolve({ emails: [], total: totalEmails, page, totalPages: totalPagesCalc });
+              return safeResolve({ emails: [], total: totalEmails, page: safePage, totalPages: totalPagesCalc });
             }
 
             const pageUids = sortedUids.slice(startIndex, endIndex);
-            console.log(`📖 Fetching UIDs ${pageUids[0]}..${pageUids[pageUids.length - 1]} (Page ${page} of ${totalPagesCalc})`);
+            console.log(`📖 Fetching UIDs ${pageUids[0]}..${pageUids[pageUids.length - 1]} (Page ${safePage} of ${totalPagesCalc})`);
 
             const fetch = imap.fetch(pageUids, { bodies: '', markSeen: markAsRead });
-
-            fetch.on('message', (msg, seqno) => {
-              msg.on('body', (stream, info) => {
-                simpleParser(stream, (err, parsed) => {
-                  if (err) {
-                    console.error('Error parsing email:', err);
-                    return;
-                  }
-                  const email = {
-                    seqNo: seqno,
-                    from: parsed.from?.text || 'Unknown',
-                    to: parsed.to?.text || 'Unknown',
-                    cc: parsed.cc?.text || '',
-                    bcc: parsed.bcc?.text || '',
-                    replyTo: parsed.replyTo?.text || '',
-                    subject: parsed.subject || '(No subject)',
-                    date: parsed.date,
-                    text: parsed.text || '',
-                    html: parsed.html || '',
-                    messageId: parsed.messageId || '',
-                    inReplyTo: parsed.inReplyTo || '',
-                    references: parsed.references || [],
-                    attachments: parsed.attachments?.map(att => ({
-                      filename: att.filename,
-                      contentType: att.contentType,
-                      size: att.size
-                    })) || []
-                  };
-                  emails.push(email);
-                });
-              });
-            });
-
-            fetch.once('error', (err) => {
-              console.error('Fetch error:', err);
-              imap.end();
-              reject(err);
-            });
-
-            fetch.once('end', () => {
-              console.log('\n✅ Done fetching all messages');
-              imap.end();
-            });
+            processFetch(fetch, totalEmails);
           });
         } else {
           // Default behavior: fetch from INBOX by sequence range
-          totalMessagesInBox = box.messages.total;
-          console.log(`📧 Total messages in inbox: ${box.messages.total}`);
+          const totalEmails = box.messages.total;
+          console.log(`📧 Total messages in inbox: ${totalEmails}`);
 
-          if (box.messages.total === 0) {
+          if (totalEmails === 0) {
             console.log('No messages found in inbox');
             imap.end();
-            alreadyResolved = true;
-            return resolve({ emails: [], total: 0, page, totalPages: 0 });
+            return safeResolve({ emails: [], total: 0, page: safePage, totalPages: 0 });
           }
 
-          const totalEmails = box.messages.total;
-          const totalPagesCalc = Math.ceil(totalEmails / maxEmails);
-          const endSeq = totalEmails - ((page - 1) * maxEmails);
-          const startSeq = Math.max(1, endSeq - maxEmails + 1);
+          const totalPagesCalc = Math.ceil(totalEmails / safeMaxEmails);
+          const endSeq = totalEmails - ((safePage - 1) * safeMaxEmails);
+          const startSeq = Math.max(1, endSeq - safeMaxEmails + 1);
 
           if (endSeq < 1) {
             console.log('No more emails on this page');
             imap.end();
-            alreadyResolved = true;
-            return resolve({ emails: [], total: totalEmails, page, totalPages: totalPagesCalc });
+            return safeResolve({ emails: [], total: totalEmails, page: safePage, totalPages: totalPagesCalc });
           }
 
-          console.log(`📖 Fetching emails ${startSeq} to ${endSeq} (Page ${page} of ${totalPagesCalc})`);
+          console.log(`📖 Fetching emails ${startSeq} to ${endSeq} (Page ${safePage} of ${totalPagesCalc})`);
           const fetch = imap.seq.fetch(`${startSeq}:${endSeq}`, { bodies: '', markSeen: markAsRead });
-
-          fetch.on('message', (msg, seqno) => {
-            msg.on('body', (stream, info) => {
-              simpleParser(stream, (err, parsed) => {
-                if (err) {
-                  console.error('Error parsing email:', err);
-                  return;
-                }
-                const email = {
-                  seqNo: seqno,
-                  from: parsed.from?.text || 'Unknown',
-                  to: parsed.to?.text || 'Unknown',
-                  cc: parsed.cc?.text || '',
-                  bcc: parsed.bcc?.text || '',
-                  replyTo: parsed.replyTo?.text || '',
-                  subject: parsed.subject || '(No subject)',
-                  date: parsed.date,
-                  text: parsed.text || '',
-                  html: parsed.html || '',
-                  messageId: parsed.messageId || '',
-                  inReplyTo: parsed.inReplyTo || '',
-                  references: parsed.references || [],
-                  attachments: parsed.attachments?.map(att => ({
-                    filename: att.filename,
-                    contentType: att.contentType,
-                    size: att.size
-                  })) || []
-                };
-                emails.push(email);
-              });
-            });
-          });
-
-          fetch.once('error', (err) => {
-            console.error('Fetch error:', err);
-            imap.end();
-            reject(err);
-          });
-
-          fetch.once('end', () => {
-            console.log('\n✅ Done fetching all messages');
-            imap.end();
-          });
+          processFetch(fetch, totalEmails);
         }
       });
     });
@@ -201,22 +193,15 @@ function receiveMail(options = {}) {
     // When connection ends
     imap.once('end', () => {
       console.log('📪 Connection closed');
-      if (alreadyResolved) return;
-
-      const totalPages = Math.ceil(totalMessagesInBox / maxEmails);
-
-      resolve({
-        emails: emails.reverse(),
-        total: totalMessagesInBox,
-        page,
-        totalPages
-      });
+      if (!settled) {
+        safeReject(new Error('IMAP connection closed before fetching completed'));
+      }
     });
 
     // Handle errors
     imap.once('error', (err) => {
       console.error('❌ IMAP connection error:', err.message);
-      reject(err);
+      safeReject(err);
     });
 
     // Connect to the server

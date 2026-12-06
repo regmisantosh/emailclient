@@ -17,19 +17,19 @@ module.exports = {
   // SMTP Configuration for sending emails
   smtp: {
     host: process.env.SMTP_HOST || 'smtp.gmail.com',
-    port: parseInt(process.env.SMTP_PORT) || 587,
+    port: parseInt(process.env.SMTP_PORT, 10) || 587,
     secure: process.env.SMTP_SECURE === 'true',
     user: process.env.SMTP_USER,
     pass: process.env.SMTP_PASS
   },
 
-  // IMAP Configuration for receiving emails
+  // IMAP Configuration for receiving emails (falls back to SMTP credentials if not set)
   imap: {
-    user: process.env.IMAP_USER,
-    password: process.env.IMAP_PASS,
+    user: process.env.IMAP_USER || process.env.SMTP_USER,
+    password: process.env.IMAP_PASS || process.env.SMTP_PASS,
     host: process.env.IMAP_HOST || 'imap.gmail.com',
-    port: parseInt(process.env.IMAP_PORT) || 993,
-    tls: process.env.IMAP_TLS === 'true' || true
+    port: parseInt(process.env.IMAP_PORT, 10) || 993,
+    tls: process.env.IMAP_TLS !== 'false'
   }
 };
 

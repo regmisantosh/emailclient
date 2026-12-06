@@ -1,6 +1,20 @@
 const nodemailer = require('nodemailer');
 const config = require('./config');
 
+const EMAIL_REGEX = /^[^\s@<>,"'\\]+@[^\s@<>,"'\\]+\.[^\s@<>,"'\\]+$/;
+
+function sanitizeHeaderValue(value) {
+  return String(value || '').replace(/[\r\n]+/g, ' ').trim();
+}
+
+function isValidEmailList(value) {
+  const addresses = String(value || '')
+    .split(',')
+    .map(addr => addr.trim())
+    .filter(Boolean);
+  return addresses.length > 0 && addresses.every(addr => EMAIL_REGEX.test(addr));
+}
+
 /**
  * Send an email using nodemailer
  * @param {Object} mailOptions - Email options (to, subject, text, html)
@@ -8,6 +22,38 @@ const config = require('./config');
  */
 async function sendMail(mailOptions) {
   try {
+    const options = { ...mailOptions };
+
+    // Validate recipient(s)
+    const to = sanitizeHeaderValue(options.to);
+    if (!isValidEmailList(to)) {
+      throw new Error('Invalid recipient email address');
+    }
+    options.to = to;
+
+    // Sanitize subject against header injection
+    if (options.subject !== undefined) {
+      options.subject = sanitizeHeaderValue(options.subject);
+    }
+
+    // Set from address with name and email
+    // Priority: custom fromEmail/fromName > config.sender > config.smtp.user
+    const fromEmail = sanitizeHeaderValue(options.fromEmail || config.sender.email);
+    if (!EMAIL_REGEX.test(fromEmail)) {
+      throw new Error('Invalid sender email address');
+    }
+
+    const fromName = sanitizeHeaderValue(options.from || config.sender.name);
+    if (!fromName || fromName === fromEmail) {
+      options.from = fromEmail;
+    } else {
+      const escapedName = fromName.replace(/["\\]/g, '\\$&');
+      options.from = `"${escapedName}" <${fromEmail}>`;
+    }
+
+    // Remove the fromEmail property as it's not a valid nodemailer option
+    delete options.fromEmail;
+
     // Create a transporter using SMTP
     const transporter = nodemailer.createTransport({
       host: config.smtp.host,
@@ -19,29 +65,13 @@ async function sendMail(mailOptions) {
       }
     });
 
-    // Set from address with name and email
-    // Priority: custom fromEmail/fromName > config.sender > config.smtp.user
-    const fromEmail = mailOptions.fromEmail || config.sender.email;
-    const fromName = mailOptions.from || config.sender.name;
-    
-    if (!fromName || fromName === fromEmail) {
-      // No name provided, use email only
-      mailOptions.from = fromEmail;
-    } else {
-      // Format: "Name" <email@example.com>
-      mailOptions.from = `"${fromName}" <${fromEmail}>`;
-    }
-    
-    // Remove the fromEmail property as it's not a valid nodemailer option
-    delete mailOptions.fromEmail;
-
     // Send the email
-    const info = await transporter.sendMail(mailOptions);
-    
+    const info = await transporter.sendMail(options);
+
     console.log('✅ Email sent successfully!');
     console.log('Message ID:', info.messageId);
     console.log('Preview URL:', nodemailer.getTestMessageUrl(info));
-    
+
     return info;
   } catch (error) {
     console.error('❌ Error sending email:', error.message);

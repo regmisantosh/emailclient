@@ -6,7 +6,7 @@ A Node.js application for sending and receiving emails using **nodemailer** and 
 
 - ✉️ **Send Emails**: Send emails with text and HTML content using nodemailer
 - 📬 **Receive Emails**: Fetch and read emails from your inbox using IMAP
-- � **Secure Credentials**: Environment variables via .env file
+- 🔒 **Secure Credentials**: Environment variables via .env file
 - 🔧 **Easy Configuration**: Simple setup with .env.example template
 - 📎 **Attachment Support**: Handle email attachments
 - 🎯 **Modular Design**: Separate modules for sending and receiving emails
@@ -27,8 +27,7 @@ MyOwnMail/
 │   ├── index.html      # Main HTML page
 │   ├── styles.css      # Stylesheet
 │   └── app.js          # Frontend JavaScript
-├── README.md           # This file
-└── SETUP.md            # Detailed setup guide
+└── README.md           # This file
 ```
 
 ## Prerequisites
@@ -72,11 +71,7 @@ npm install
 
 3. **Important:** Never commit your `.env` file to version control! It's already in `.gitignore`.
 
-📖 **For detailed setup instructions, see [SETUP.md](SETUP.md)**
-
 ## Gmail Setup (Recommended)
-
-**📖 For complete setup guide, see [SETUP.md](SETUP.md)**
 
 Quick Gmail setup:
 
@@ -186,9 +181,11 @@ const receiveMail = require('./receiveMail');
 
 receiveMail({ 
   maxEmails: 10,      // Fetch up to 10 emails
-  markAsRead: false   // Don't mark as read
+  markAsRead: false,  // Don't mark as read
+  page: 1             // Page number
 })
-.then(emails => {
+.then(({ emails, total, page, totalPages }) => {
+  console.log(`Page ${page} of ${totalPages} (${total} total)`);
   emails.forEach(email => {
     console.log('From:', email.from);
     console.log('Subject:', email.subject);
@@ -200,8 +197,6 @@ receiveMail({
 ```
 
 ## Configuration for Other Email Providers
-
-**See [SETUP.md](SETUP.md) for complete configuration guides for all providers.**
 
 ### Outlook/Hotmail
 ```env
@@ -221,8 +216,6 @@ IMAP_PORT=993
 *Note: Yahoo requires an app password. Generate it from Account Security settings.*
 
 ## Troubleshooting
-
-**For complete troubleshooting guide, see [SETUP.md](SETUP.md)**
 
 ### "Invalid login credentials"
 - Verify your credentials in `.env` file
@@ -257,11 +250,10 @@ IMAP_PORT=993
 - **Keep dependencies updated**: `npm update`
 - The `.env` file contains sensitive credentials - treat it like a password
 
-**For detailed security best practices, see [SETUP.md](SETUP.md)**
-
 ## Dependencies
 
 - **dotenv** (^16.3.1): Load environment variables from .env file
+- **express** (^4.18.2): Web server and API routes
 - **nodemailer** (^6.9.8): Send emails via SMTP
 - **imap** (^0.8.19): Connect to IMAP servers to receive emails
 - **mailparser** (^3.6.5): Parse email content and attachments

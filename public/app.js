@@ -1,5 +1,5 @@
 // Tab switching
-function showTab(tabName) {
+function showTab(tabName, triggerBtn) {
     // Hide all tabs
     document.querySelectorAll('.tab-content').forEach(tab => {
         tab.classList.remove('active');
@@ -11,14 +11,46 @@ function showTab(tabName) {
     });
 
     // Show selected tab
-    document.getElementById(`${tabName}-tab`).classList.add('active');
+    const targetTab = document.getElementById(`${tabName}-tab`);
+    if (targetTab) {
+        targetTab.classList.add('active');
+    }
 
-    // Add active class to clicked button
-    event.target.classList.add('active');
+    // Add active class to clicked or matching button
+    const activeBtn = triggerBtn || document.querySelector(`.tab-btn[data-tab="${tabName}"]`);
+    if (activeBtn) {
+        activeBtn.classList.add('active');
+    }
+}
+
+let cachedSenderDefaults = { senderName: '', senderEmail: '', supportsCategories: true };
+let loadedEmails = [];
+
+function lockPinGate(message = 'Session expired. Enter your 6-digit pin.') {
+    const overlay = document.getElementById('pin-overlay');
+    const pinInput = document.getElementById('pin-input');
+    const pinStatus = document.getElementById('pin-status');
+    const container = document.querySelector('.container');
+    if (!overlay) return;
+
+    overlay.classList.remove('pin-overlay-hidden', 'pin-overlay-success');
+    overlay.style.display = 'flex';
+    document.body.classList.add('locked');
+    if (container) {
+        container.classList.add('blurred');
+    }
+    if (pinStatus && message) {
+        pinStatus.textContent = message;
+        pinStatus.setAttribute('data-tone', 'warn');
+    }
+    if (pinInput) {
+        pinInput.value = '';
+        pinInput.focus();
+    }
 }
 
 // Retro access gate
-function initPinGate() {
+async function initPinGate() {
     const overlay = document.getElementById('pin-overlay');
     const pinInput = document.getElementById('pin-input');
     const pinSubmit = document.getElementById('pin-submit');
@@ -53,16 +85,19 @@ function initPinGate() {
         setStatus(pick.message + (errMessage ? ` (${errMessage})` : ''), 'error');
     };
 
+    const revealApp = () => {
+        overlay.classList.add('pin-overlay-hidden');
+        document.body.classList.remove('locked');
+        if (container) {
+            container.classList.remove('blurred');
+        }
+        loadSenderDefaults();
+    };
+
     const unlock = () => {
         overlay.classList.add('pin-overlay-success');
         setStatus('ACCESS GRANTED. WELCOME OPERATIVE.', 'success');
-        setTimeout(() => {
-            overlay.classList.add('pin-overlay-hidden');
-            document.body.classList.remove('locked');
-            if (container) {
-                container.classList.remove('blurred');
-            }
-        }, 500);
+        setTimeout(revealApp, 500);
     };
 
     const attemptSubmit = async () => {
@@ -101,6 +136,27 @@ function initPinGate() {
         }
     };
 
+    pinSubmit.addEventListener('click', attemptSubmit);
+    pinInput.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+            attemptSubmit();
+        }
+    });
+
+    // Check if already authenticated via session cookie
+    try {
+        const statusRes = await fetch('/api/auth-status');
+        if (statusRes.ok) {
+            const statusData = await statusRes.json();
+            if (statusData.authenticated) {
+                revealApp();
+                return;
+            }
+        }
+    } catch (error) {
+        console.error('Failed to check auth status:', error);
+    }
+
     // Lock the UI until unlocked
     document.body.classList.add('locked');
     if (container) {
@@ -108,30 +164,40 @@ function initPinGate() {
     }
     overlay.style.display = 'flex';
     pinInput.focus();
+}
 
-    pinSubmit.addEventListener('click', attemptSubmit);
-    pinInput.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter') {
-            attemptSubmit();
-        }
-    });
+function applySenderDefaults() {
+    const fromNameField = document.getElementById('fromName');
+    const fromEmailField = document.getElementById('fromEmail');
+
+    if (fromNameField && !fromNameField.value && cachedSenderDefaults.senderName) {
+        fromNameField.value = cachedSenderDefaults.senderName;
+    }
+    if (fromEmailField && !fromEmailField.value && cachedSenderDefaults.senderEmail) {
+        fromEmailField.value = cachedSenderDefaults.senderEmail;
+    }
 }
 
 // Load sender defaults from server
 async function loadSenderDefaults() {
     try {
         const response = await fetch('/api/sender-defaults');
-        const data = await response.json();
-        
-        // Set default values if fields are empty
-        const fromNameField = document.getElementById('fromName');
-        const fromEmailField = document.getElementById('fromEmail');
-        
-        if (fromNameField && !fromNameField.value) {
-            fromNameField.value = data.senderName;
+        if (response.status === 401) {
+            lockPinGate();
+            return;
         }
-        if (fromEmailField && !fromEmailField.value) {
-            fromEmailField.value = data.senderEmail;
+        const data = await response.json();
+        cachedSenderDefaults = {
+            senderName: data.senderName || '',
+            senderEmail: data.senderEmail || '',
+            supportsCategories: data.supportsCategories !== false
+        };
+
+        applySenderDefaults();
+
+        const categorySwitch = document.querySelector('.category-switch');
+        if (categorySwitch) {
+            categorySwitch.style.display = cachedSenderDefaults.supportsCategories ? 'inline-flex' : 'none';
         }
     } catch (error) {
         console.error('Failed to load sender defaults:', error);
@@ -141,13 +207,30 @@ async function loadSenderDefaults() {
 // Load defaults and guard when page loads
 window.addEventListener('DOMContentLoaded', () => {
     initPinGate();
-    loadSenderDefaults();
+
+    // Delegated click handler for opening emails safely (no inline onclick)
+    const emailList = document.getElementById('email-list');
+    if (emailList) {
+        emailList.addEventListener('click', (e) => {
+            const item = e.target.closest('.email-item');
+            if (!item) return;
+            const index = parseInt(item.getAttribute('data-email-index'), 10);
+            if (!Number.isNaN(index) && loadedEmails[index]) {
+                openEmailModal(loadedEmails[index]);
+            }
+        });
+    }
+
     // Category switch
     const catButtons = document.querySelectorAll('.category-btn');
     catButtons.forEach(btn => {
         btn.addEventListener('click', () => {
-            catButtons.forEach(b => b.classList.remove('active'));
+            catButtons.forEach(b => {
+                b.classList.remove('active');
+                b.setAttribute('aria-selected', 'false');
+            });
             btn.classList.add('active');
+            btn.setAttribute('aria-selected', 'true');
             currentCategory = btn.getAttribute('data-category');
             currentPage = 1;
             fetchEmails(1);
@@ -188,12 +271,18 @@ document.getElementById('send-form').addEventListener('submit', async (e) => {
             body: JSON.stringify(formData)
         });
 
+        if (response.status === 401) {
+            lockPinGate();
+            return;
+        }
+
         const result = await response.json();
 
         if (result.success) {
             resultDiv.className = 'result success';
             resultDiv.textContent = `✅ ${result.message} (Message ID: ${result.messageId})`;
             e.target.reset(); // Clear form
+            applySenderDefaults(); // Restore configured sender defaults
         } else {
             resultDiv.className = 'result error';
             resultDiv.textContent = `❌ Error: ${result.error}`;
@@ -232,24 +321,29 @@ async function fetchEmails(page = 1) {
 
     try {
         const response = await fetch(`/api/receive?maxEmails=${maxEmails}&markAsRead=false&page=${page}&category=${encodeURIComponent(currentCategory)}`);
+        if (response.status === 401) {
+            lockPinGate();
+            return;
+        }
         const result = await response.json();
 
         if (result.success) {
             totalPages = result.totalPages || 1;
-            
+            loadedEmails = result.emails || [];
+
             // Update pagination controls
             updatePagination(result.page, result.totalPages, result.total);
-            
-            if (result.emails.length === 0) {
+
+            if (loadedEmails.length === 0) {
                 emailList.innerHTML = '<p class="placeholder">📭 No emails found in your inbox</p>';
             } else {
-                emailList.innerHTML = result.emails.map((email, index) => {
+                emailList.innerHTML = loadedEmails.map((email, index) => {
                     const preview = email.text || '';
                     const previewShort = preview.substring(0, 160);
                     const hasHtml = !!email.html;
                     const attCount = (email.attachments || []).length;
                     return `
-                    <div class="email-item ${hasHtml ? 'email-rich' : ''}" onclick='openEmailModal(${JSON.stringify(email).replace(/'/g, "&#39;")})' data-email-index="${index}">
+                    <div class="email-item ${hasHtml ? 'email-rich' : ''}" data-email-index="${index}">
                         <div class="email-header">
                             <span class="email-from">📧 ${escapeHtml(email.from)}</span>
                             <span class="email-date">${formatDate(email.date)}</span>
@@ -265,6 +359,7 @@ async function fetchEmails(page = 1) {
                 }).join('');
             }
         } else {
+            loadedEmails = [];
             emailList.innerHTML = `<p class="placeholder error">❌ Error: ${escapeHtml(result.error)}</p>`;
         }
     } catch (error) {
@@ -324,15 +419,44 @@ function loadPage(direction) {
     }
 }
 
+// Sanitize email HTML before rendering in sandboxed iframe
+function sanitizeEmailHtml(rawHtml) {
+    const parser = new DOMParser();
+    const doc = parser.parseFromString(rawHtml, 'text/html');
+    const blockedTags = 'script, iframe, object, embed, applet, meta, base, link, form';
+    doc.querySelectorAll(blockedTags).forEach(el => el.remove());
+
+    doc.querySelectorAll('*').forEach(el => {
+        for (const attr of Array.from(el.attributes)) {
+            const name = attr.name.toLowerCase();
+            const value = (attr.value || '').trim().toLowerCase();
+            if (name.startsWith('on')) {
+                el.removeAttribute(attr.name);
+            } else if (
+                ['href', 'src', 'action', 'xlink:href'].includes(name) &&
+                (value.startsWith('javascript:') || value.startsWith('vbscript:') || value.startsWith('data:text/html'))
+            ) {
+                el.removeAttribute(attr.name);
+            }
+        }
+    });
+
+    return doc.body ? doc.body.innerHTML : '';
+}
+
 // Open email in modal
 function openEmailModal(email) {
     const modal = document.getElementById('email-modal');
-    
+    const parsedDate = email.date ? new Date(email.date) : null;
+    const dateDisplay = parsedDate && !Number.isNaN(parsedDate.getTime())
+        ? parsedDate.toLocaleString()
+        : 'Unknown';
+
     // Set email details
     document.getElementById('modal-subject').textContent = email.subject;
     document.getElementById('modal-from').textContent = email.from;
     document.getElementById('modal-to').textContent = email.to;
-    document.getElementById('modal-date').textContent = new Date(email.date).toLocaleString();
+    document.getElementById('modal-date').textContent = dateDisplay;
     
     // Handle optional fields
     const ccRow = document.getElementById('modal-cc-row');
@@ -375,9 +499,11 @@ function openEmailModal(email) {
     // Set content
     document.getElementById('modal-text').textContent = email.text;
     
-    // Render HTML in iframe with clickable links and images
+    // Render sanitized HTML in sandboxed iframe
     const iframe = document.getElementById('email-iframe');
-    const htmlContent = email.html || `<pre style="font-family: inherit; white-space: pre-wrap; word-wrap: break-word;">${escapeHtml(email.text)}</pre>`;
+    const htmlContent = email.html
+        ? sanitizeEmailHtml(email.html)
+        : `<pre style="font-family: inherit; white-space: pre-wrap; word-wrap: break-word;">${escapeHtml(email.text)}</pre>`;
     
     // Create a complete HTML document with proper styling
     const iframeDoc = `
@@ -431,20 +557,10 @@ function openEmailModal(email) {
     `;
     
     iframe.srcdoc = iframeDoc;
-    
-    // Adjust iframe height after content loads
-    iframe.onload = function() {
-        try {
-            const iframeHeight = iframe.contentWindow.document.body.scrollHeight;
-            iframe.style.height = Math.max(iframeHeight + 40, 500) + 'px';
-        } catch (e) {
-            iframe.style.height = '500px';
-        }
-    };
-    
+
     // Show HTML tab by default
     switchModalTab('html');
-    
+
     // Show modal
     modal.style.display = 'block';
     document.body.style.overflow = 'hidden';
@@ -453,8 +569,11 @@ function openEmailModal(email) {
 // Close email modal
 function closeEmailModal() {
     const modal = document.getElementById('email-modal');
+    if (!modal || modal.style.display === 'none') {
+        return;
+    }
     modal.style.display = 'none';
-    document.body.style.overflow = 'auto';
+    document.body.style.overflow = '';
 }
 
 // Switch between HTML and text view in modal
@@ -502,22 +621,26 @@ document.addEventListener('keydown', function(e) {
 
 // Format date helper
 function formatDate(dateString) {
+    if (!dateString) return 'Unknown';
     const date = new Date(dateString);
+    if (Number.isNaN(date.getTime())) return 'Unknown';
+
     const now = new Date();
-    const diffTime = Math.abs(now - date);
-    const diffDays = Math.floor(diffTime / (1000 * 60 * 60 * 24));
+    const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const startOfEmailDay = new Date(date.getFullYear(), date.getMonth(), date.getDate());
+    const diffDays = Math.round((startOfToday - startOfEmailDay) / (1000 * 60 * 60 * 24));
 
     if (diffDays === 0) {
         return `Today at ${date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`;
     } else if (diffDays === 1) {
         return 'Yesterday';
-    } else if (diffDays < 7) {
+    } else if (diffDays > 1 && diffDays < 7) {
         return `${diffDays} days ago`;
     } else {
-        return date.toLocaleDateString('en-US', { 
-            year: 'numeric', 
-            month: 'short', 
-            day: 'numeric' 
+        return date.toLocaleDateString('en-US', {
+            year: 'numeric',
+            month: 'short',
+            day: 'numeric'
         });
     }
 }
@@ -531,7 +654,7 @@ function escapeHtml(text) {
         '"': '&quot;',
         "'": '&#039;'
     };
-    return text.replace(/[&<>"']/g, m => map[m]);
+    return String(text ?? '').replace(/[&<>"']/g, m => map[m]);
 }
 
 // Add some keyboard shortcuts

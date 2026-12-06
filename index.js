@@ -40,7 +40,7 @@ switch(option) {
     // Receive emails example
     console.log('\n📥 Receiving emails...\n');
     receiveMail({ maxEmails: 5, markAsRead: false })
-      .then(emails => {
+      .then(({ emails }) => {
         console.log(`\n✅ Retrieved ${emails.length} email(s)`);
         
         if (emails.length > 0) {
@@ -77,7 +77,7 @@ switch(option) {
       // Then receive emails
       return receiveMail({ maxEmails: 3, markAsRead: false });
     })
-    .then(emails => {
+    .then(({ emails }) => {
       console.log(`\n✅ Retrieved ${emails.length} email(s)`);
       console.log('\n🎉 Demo completed successfully!');
     })
@@ -89,7 +89,7 @@ switch(option) {
   default:
     showMenu();
     console.log('⚠️  Before using this application:');
-    console.log('1. Update config.js with your email credentials');
+    console.log('1. Copy .env.example to .env and add your email credentials');
     console.log('2. Install dependencies: npm install');
     console.log('3. Run: node index.js [1|2|3]\n');
 }

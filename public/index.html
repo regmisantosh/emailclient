@@ -32,8 +32,8 @@
         </header>
 
         <nav class="tabs">
-            <button class="tab-btn active" onclick="showTab('send')">✉️ Send Email</button>
-            <button class="tab-btn" onclick="showTab('receive')">📬 Inbox</button>
+            <button class="tab-btn active" data-tab="send" onclick="showTab('send', this)">✉️ Send Email</button>
+            <button class="tab-btn" data-tab="receive" onclick="showTab('receive', this)">📬 Inbox</button>
         </nav>
 
         <!-- Send Email Tab -->
@@ -43,12 +43,12 @@
                 <form id="send-form">
                     <div class="form-group">
                         <label for="fromName">Your Name (Sender):</label>
-                        <input type="text" id="fromName" name="fromName" value="Santosh Regmi" required>
+                        <input type="text" id="fromName" name="fromName" placeholder="Your Name" required>
                     </div>
 
                     <div class="form-group">
                         <label for="fromEmail">Your Email (Sender):</label>
-                        <input type="email" id="fromEmail" name="fromEmail" value="admin@regmisantosh.com.np" required>
+                        <input type="email" id="fromEmail" name="fromEmail" placeholder="you@example.com" required>
                         <small style="color: #999; font-size: 0.85rem; display: block; margin-top: 5px;">💡 Must match your SMTP credentials</small>
                     </div>
 
@@ -91,9 +91,9 @@
                     <h2>📬 Inbox</h2>
                     <div class="inbox-controls">
                         <div class="category-switch" role="tablist" aria-label="Inbox categories">
-                            <button class="category-btn active" data-category="primary" aria-selected="true">Primary</button>
-                            <button class="category-btn" data-category="social">Social</button>
-                            <button class="category-btn" data-category="promotions">Promotions</button>
+                            <button class="category-btn active" data-category="primary" role="tab" aria-selected="true">Primary</button>
+                            <button class="category-btn" data-category="social" role="tab" aria-selected="false">Social</button>
+                            <button class="category-btn" data-category="promotions" role="tab" aria-selected="false">Promotions</button>
                         </div>
                         <label for="max-emails">Per page:</label>
                         <select id="max-emails">
@@ -172,7 +172,7 @@
                     </div>
                     
                     <div id="modal-html-content" class="modal-email-content">
-                        <iframe id="email-iframe" sandbox="allow-same-origin allow-popups" frameborder="0"></iframe>
+                        <iframe id="email-iframe" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" frameborder="0"></iframe>
                     </div>
                     
                     <div id="modal-text-content" class="modal-email-content" style="display: none;">
