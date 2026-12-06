@@ -10,6 +10,7 @@ import {
 import { fetchEmails, initInbox, stepSelectedEmail } from './inbox.js';
 import { initEmailModal } from './modal.js';
 import { initReplyFeature } from './reply.js';
+import { initThemeToggle } from './theme.js';
 
 function isTypingInField(target) {
     if (!target) return false;
@@ -52,6 +53,7 @@ function initKeyboardShortcuts() {
 }
 
 window.addEventListener('DOMContentLoaded', () => {
+    initThemeToggle();
     initComposeForm();
     initInbox();
     initEmailModal();

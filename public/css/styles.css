@@ -1,10 +1,13 @@
 :root {
+    color-scheme: light;
     --bg-app: #ffffff;
     --bg-sidebar: #f7f7f5;
     --bg-subtle: #f4f4f1;
     --bg-hover: #efefeb;
     --bg-active: #eaeae4;
     --bg-selected: #eff4ff;
+    --overlay-bg: rgba(247, 247, 245, 0.88);
+    --backdrop-bg: rgba(24, 24, 27, 0.35);
 
     --border: #e6e6e1;
     --border-strong: #d4d4cd;
@@ -15,6 +18,7 @@
 
     --accent: #18181b;
     --accent-hover: #27272a;
+    --accent-text: #ffffff;
     --accent-blue: #2563eb;
     --accent-blue-soft: #eff6ff;
 
@@ -22,6 +26,12 @@
     --danger-soft: #fef2f2;
     --success: #15803d;
     --success-soft: #f0fdf4;
+    --warn: #b45309;
+
+    --toast-bg: #18181b;
+    --toast-text: #ffffff;
+    --scrollbar-thumb: #d8d8d2;
+    --scrollbar-hover: #b8b8b0;
 
     --radius-sm: 6px;
     --radius-md: 8px;
@@ -33,6 +43,46 @@
 
     --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
     --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+}
+
+[data-theme="dark"] {
+    color-scheme: dark;
+    --bg-app: #111113;
+    --bg-sidebar: #161619;
+    --bg-subtle: #1c1c21;
+    --bg-hover: #24242a;
+    --bg-active: #2b2b33;
+    --bg-selected: rgba(96, 165, 250, 0.14);
+    --overlay-bg: rgba(17, 17, 19, 0.88);
+    --backdrop-bg: rgba(0, 0, 0, 0.62);
+
+    --border: #27272f;
+    --border-strong: #373742;
+
+    --text-primary: #f4f4f6;
+    --text-secondary: #b4b4c0;
+    --text-muted: #7d7d8c;
+
+    --accent: #f4f4f6;
+    --accent-hover: #e4e4e7;
+    --accent-text: #111113;
+    --accent-blue: #60a5fa;
+    --accent-blue-soft: rgba(96, 165, 250, 0.14);
+
+    --danger: #f87171;
+    --danger-soft: rgba(248, 113, 113, 0.14);
+    --success: #4ade80;
+    --success-soft: rgba(74, 222, 128, 0.14);
+    --warn: #fbbf24;
+
+    --toast-bg: #27272f;
+    --toast-text: #f4f4f6;
+    --scrollbar-thumb: #32323c;
+    --scrollbar-hover: #474754;
+
+    --shadow-sm: 0 1px 2px rgba(0, 0, 0, 0.3);
+    --shadow-md: 0 10px 28px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.3);
+    --shadow-lg: 0 24px 56px rgba(0, 0, 0, 0.65), 0 4px 14px rgba(0, 0, 0, 0.4);
 }
 
 * {
@@ -105,7 +155,7 @@ kbd {
 
 .btn-primary {
     background: var(--accent);
-    color: #ffffff;
+    color: var(--accent-text);
 }
 
 .btn-primary:hover:not(:disabled) {
@@ -201,7 +251,7 @@ kbd {
     align-items: center;
     justify-content: center;
     padding: 20px;
-    background: rgba(247, 247, 245, 0.88);
+    background: var(--overlay-bg);
     backdrop-filter: blur(12px);
     transition: opacity 0.2s ease, visibility 0.2s ease;
 }
@@ -314,7 +364,7 @@ kbd {
 }
 
 .pin-status[data-tone="warn"] {
-    color: #b45309;
+    color: var(--warn);
 }
 
 /* ==========================================================================
@@ -352,7 +402,7 @@ kbd {
     flex-shrink: 0;
     border-radius: 8px;
     background: var(--accent);
-    color: #ffffff;
+    color: var(--accent-text);
     display: flex;
     align-items: center;
     justify-content: center;
@@ -428,9 +478,81 @@ kbd {
     color: var(--text-primary);
 }
 
-.sidebar-footer {
+.sidebar-bottom {
     margin-top: auto;
-    padding: 14px 8px 2px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding-top: 14px;
+    border-top: 1px solid var(--border);
+}
+
+.theme-switch-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 4px 8px;
+}
+
+.theme-switch-label {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+    font-weight: 500;
+    color: var(--text-secondary);
+}
+
+.theme-switch {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    cursor: pointer;
+}
+
+.theme-switch input {
+    position: absolute;
+    opacity: 0;
+    width: 0;
+    height: 0;
+}
+
+.theme-switch-track {
+    position: relative;
+    width: 38px;
+    height: 22px;
+    border-radius: 999px;
+    background: var(--border-strong);
+    transition: background-color 0.2s ease;
+    display: flex;
+    align-items: center;
+    padding: 2px;
+}
+
+.theme-switch-thumb {
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: #ffffff;
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.22);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.theme-switch input:checked + .theme-switch-track {
+    background: var(--accent-blue);
+}
+
+.theme-switch input:checked + .theme-switch-track .theme-switch-thumb {
+    transform: translateX(16px);
+}
+
+.theme-switch input:focus-visible + .theme-switch-track {
+    outline: 2px solid var(--accent-blue);
+    outline-offset: 2px;
+}
+
+.sidebar-footer {
+    padding: 10px 8px 2px;
     border-top: 1px solid var(--border);
     display: flex;
     flex-direction: column;
@@ -1778,7 +1900,7 @@ kbd {
     position: fixed;
     inset: 0;
     z-index: 1500;
-    background: rgba(24, 24, 27, 0.35);
+    background: var(--backdrop-bg);
     backdrop-filter: blur(2px);
     display: flex;
     align-items: center;
@@ -1887,8 +2009,9 @@ kbd {
 .toast {
     padding: 10px 14px;
     border-radius: var(--radius-md);
-    background: var(--text-primary);
-    color: #ffffff;
+    background: var(--toast-bg);
+    color: var(--toast-text);
+    border: 1px solid var(--border);
     font-size: 13px;
     font-weight: 500;
     box-shadow: var(--shadow-md);
@@ -1904,6 +2027,8 @@ kbd {
 
 .toast.toast-error {
     background: var(--danger);
+    color: #ffffff;
+    border-color: transparent;
 }
 
 /* ==========================================================================
@@ -1919,12 +2044,12 @@ kbd {
 }
 
 ::-webkit-scrollbar-thumb {
-    background: #d8d8d2;
+    background: var(--scrollbar-thumb);
     border-radius: 999px;
 }
 
 ::-webkit-scrollbar-thumb:hover {
-    background: #b8b8b0;
+    background: var(--scrollbar-hover);
 }
 
 /* ==========================================================================
@@ -1994,6 +2119,11 @@ kbd {
         padding: 6px 10px;
         font-size: 13px;
         white-space: nowrap;
+    }
+
+    .sidebar-bottom {
+        margin-top: 0;
+        padding-top: 6px;
     }
 
     .sidebar-footer {

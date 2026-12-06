@@ -7,6 +7,13 @@
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <script>
+        (function () {
+            var saved = localStorage.getItem('myownmail_theme');
+            var theme = saved || (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light');
+            document.documentElement.setAttribute('data-theme', theme);
+        })();
+    </script>
     <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
@@ -113,10 +120,27 @@
                 </button>
             </div>
 
-            <div class="sidebar-footer">
-                <div class="shortcut-row"><span>Compose</span><kbd>C</kbd></div>
-                <div class="shortcut-row"><span>Refresh</span><kbd>R</kbd></div>
-                <div class="shortcut-row"><span>Next / Prev</span><span><kbd>J</kbd> <kbd>K</kbd></span></div>
+            <div class="sidebar-bottom">
+                <div class="theme-switch-row">
+                    <span class="theme-switch-label">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+                        </svg>
+                        <span>Dark mode</span>
+                    </span>
+                    <label class="theme-switch" title="Toggle light/dark mode">
+                        <input type="checkbox" id="theme-toggle" role="switch" aria-label="Toggle dark mode">
+                        <span class="theme-switch-track">
+                            <span class="theme-switch-thumb"></span>
+                        </span>
+                    </label>
+                </div>
+
+                <div class="sidebar-footer">
+                    <div class="shortcut-row"><span>Compose</span><kbd>C</kbd></div>
+                    <div class="shortcut-row"><span>Refresh</span><kbd>R</kbd></div>
+                    <div class="shortcut-row"><span>Next / Prev</span><span><kbd>J</kbd> <kbd>K</kbd></span></div>
+                </div>
             </div>
         </aside>
 
