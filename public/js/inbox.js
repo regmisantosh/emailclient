@@ -1,4 +1,5 @@
 import { lockPinGate } from './auth.js';
+import { closeBulkWorkspace } from './bulk.js';
 import { closeEmailModal, openEmailModal } from './modal.js';
 import { escapeHtml, extractSenderDisplay, formatDate, getInitials } from './utils.js';
 
@@ -237,6 +238,7 @@ export function initInbox() {
                 heading.textContent = CATEGORY_LABELS[currentCategory] || currentCategory;
             }
 
+            closeBulkWorkspace();
             closeEmailModal();
             fetchEmails(1);
         });

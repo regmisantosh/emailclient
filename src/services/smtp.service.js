@@ -1,7 +1,9 @@
+const path = require('path');
 const nodemailer = require('nodemailer');
 const config = require('../config/env');
 
 const EMAIL_REGEX = /^[^\s@<>,"'\\]+@[^\s@<>,"'\\]+\.[^\s@<>,"'\\]+$/;
+const MAX_TOTAL_ATTACHMENT_BYTES = 20 * 1024 * 1024; // 20 MB
 
 function sanitizeHeaderValue(value) {
   return String(value || '').replace(/[\r\n]+/g, ' ').trim();
@@ -23,9 +25,50 @@ function sanitizeMessageIds(refs) {
   return Array.from(new Set(cleaned));
 }
 
+function sanitizeAttachments(rawAttachments) {
+  if (!rawAttachments) return [];
+  if (!Array.isArray(rawAttachments)) {
+    throw new Error('Invalid attachments format');
+  }
+
+  let totalBytes = 0;
+  const prepared = [];
+
+  for (const att of rawAttachments) {
+    if (!att || typeof att !== 'object') continue;
+    const rawName = sanitizeHeaderValue(att.filename);
+    const filename = path.basename(rawName);
+    if (!filename) {
+      throw new Error('Attachment is missing a valid filename');
+    }
+
+    let contentBuffer;
+    if (Buffer.isBuffer(att.content)) {
+      contentBuffer = att.content;
+    } else if (typeof att.contentBase64 === 'string' && att.contentBase64.length > 0) {
+      contentBuffer = Buffer.from(att.contentBase64, 'base64');
+    } else {
+      throw new Error(`Attachment "${filename}" is missing content`);
+    }
+
+    totalBytes += contentBuffer.length;
+    if (totalBytes > MAX_TOTAL_ATTACHMENT_BYTES) {
+      throw new Error('Total attachment size exceeds the 20 MB limit');
+    }
+
+    prepared.push({
+      filename,
+      content: contentBuffer,
+      contentType: att.contentType ? sanitizeHeaderValue(att.contentType) : undefined
+    });
+  }
+
+  return prepared;
+}
+
 /**
  * Send an email using nodemailer
- * @param {Object} mailOptions - Email options (to, cc, subject, text, html, from, fromEmail, inReplyTo, references)
+ * @param {Object} mailOptions - Email options (to, cc, subject, text, html, from, fromEmail, inReplyTo, references, attachments)
  * @returns {Promise<Object>} - Nodemailer send info
  */
 async function sendMail(mailOptions) {
@@ -80,6 +123,15 @@ async function sendMail(mailOptions) {
     } else {
       const escapedName = fromName.replace(/["\\]/g, '\\$&');
       options.from = `"${escapedName}" <${fromEmail}>`;
+    }
+
+    if (options.attachments !== undefined) {
+      const preparedAttachments = sanitizeAttachments(options.attachments);
+      if (preparedAttachments.length > 0) {
+        options.attachments = preparedAttachments;
+      } else {
+        delete options.attachments;
+      }
     }
 
     delete options.fromEmail;

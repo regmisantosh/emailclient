@@ -1,4 +1,5 @@
 import { initPinGate } from './auth.js';
+import { initBulkMail } from './bulk.js';
 import {
     closeComposeModal,
     initComposeForm,
@@ -55,6 +56,7 @@ window.addEventListener('DOMContentLoaded', () => {
     initInbox();
     initEmailModal();
     initReplyFeature();
+    initBulkMail();
     initKeyboardShortcuts();
 
     initPinGate(async () => {

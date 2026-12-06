@@ -100,6 +100,19 @@
                 </button>
             </nav>
 
+            <div class="sidebar-section">
+                <span class="sidebar-section-label">Tools</span>
+                <button type="button" id="open-bulk-btn" class="folder-btn">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="9" cy="7" r="4"></circle>
+                        <path d="M19 8v6"></path>
+                        <path d="M22 11h-6"></path>
+                    </svg>
+                    <span>Bulk Send</span>
+                </button>
+            </div>
+
             <div class="sidebar-footer">
                 <div class="shortcut-row"><span>Compose</span><kbd>C</kbd></div>
                 <div class="shortcut-row"><span>Refresh</span><kbd>R</kbd></div>
@@ -314,6 +327,147 @@
                 </div>
             </article>
         </main>
+
+        <!-- Bulk Mail Merge Workspace -->
+        <section class="bulk-pane" id="bulk-pane" aria-label="Bulk mail sender" style="display: none;">
+            <header class="bulk-topbar">
+                <div class="bulk-topbar-left">
+                    <h1 class="bulk-title">Bulk Send</h1>
+                    <div class="segmented-control bulk-view-tabs" role="tablist" aria-label="Bulk send steps">
+                        <button type="button" class="segmented-btn bulk-tab-btn active" data-bulk-tab="recipients" role="tab" aria-selected="true">
+                            Recipients &amp; Assets <span class="tab-count" id="bulk-count-pill">0</span>
+                        </button>
+                        <button type="button" class="segmented-btn bulk-tab-btn" data-bulk-tab="compose" role="tab" aria-selected="false">
+                            Template &amp; Preview
+                        </button>
+                    </div>
+                </div>
+                <div class="bulk-topbar-actions">
+                    <button type="button" id="bulk-stop-btn" class="btn btn-secondary" style="display: none;">Stop</button>
+                    <button type="button" id="bulk-retry-btn" class="btn btn-secondary" style="display: none;">Retry failed</button>
+                    <button type="button" id="bulk-send-all-btn" class="btn btn-primary">Send all</button>
+                </div>
+            </header>
+
+            <!-- Compact Sender & Delivery Strip -->
+            <div class="bulk-sender-strip">
+                <div class="bulk-strip-field">
+                    <label for="bulk-from-name">Sender</label>
+                    <input type="text" id="bulk-from-name" placeholder="Your name">
+                </div>
+                <div class="bulk-strip-field bulk-strip-email">
+                    <label for="bulk-from-email">From</label>
+                    <input type="email" id="bulk-from-email" list="compose-from-options" placeholder="you@example.com">
+                </div>
+                <div class="bulk-strip-field bulk-strip-delay">
+                    <label for="bulk-delay">Pacing</label>
+                    <select id="bulk-delay">
+                        <option value="500">0.5s delay</option>
+                        <option value="1500" selected>1.5s delay</option>
+                        <option value="3000">3s delay</option>
+                        <option value="0">No delay</option>
+                    </select>
+                </div>
+            </div>
+
+            <div class="bulk-progress-wrap" id="bulk-progress-wrap" style="display: none;">
+                <div class="bulk-progress-meta">
+                    <span id="bulk-progress-label">Preparing...</span>
+                    <span id="bulk-progress-stats"></span>
+                </div>
+                <div class="bulk-progress-track">
+                    <div class="bulk-progress-fill" id="bulk-progress-fill" style="width: 0%;"></div>
+                </div>
+            </div>
+
+            <!-- View 1: Full-Width Recipients & Per-Recipient Assets -->
+            <div class="bulk-view bulk-view-recipients active" id="bulk-view-recipients">
+                <div class="bulk-recipients-shell">
+                    <div class="bulk-recipients-toolbar">
+                        <div class="bulk-hint-inline">
+                            CSV first row must include <code>name</code> &amp; <code>email</code>; extra columns become <code>{{column}}</code> variables.
+                        </div>
+                        <div class="bulk-recipient-actions">
+                            <input type="file" id="bulk-csv-input" accept=".csv,text/csv" hidden>
+                            <input type="file" id="bulk-automatch-input" multiple hidden>
+                            <button type="button" id="bulk-import-csv-btn" class="btn btn-secondary btn-sm" title="CSV with columns: name, email, plus any custom columns">Import CSV</button>
+                            <button type="button" id="bulk-automatch-btn" class="btn btn-secondary btn-sm" title="Select multiple files to auto-attach by recipient name or email">Auto-match files</button>
+                            <button type="button" id="bulk-add-row-btn" class="btn btn-primary btn-sm">Add recipient</button>
+                        </div>
+                    </div>
+
+                    <div id="bulk-recipients-list" class="bulk-recipients-list"></div>
+                </div>
+            </div>
+
+            <!-- View 2: Full-Height 50/50 Template Editor & Live Preview -->
+            <div class="bulk-view bulk-view-compose" id="bulk-view-compose" style="display: none;">
+                <div class="bulk-split-pane">
+                    <!-- Left Half: Spacious Template Editor -->
+                    <div class="bulk-split-col bulk-template-pane">
+                        <div class="bulk-pane-header">
+                            <span class="bulk-pane-label">Message template</span>
+                            <div class="var-chips" id="bulk-var-chips" title="Click to insert placeholder at cursor">
+                                <button type="button" class="var-chip" data-var="{{name}}">{{name}}</button>
+                                <button type="button" class="var-chip" data-var="{{email}}">{{email}}</button>
+                                <button type="button" class="var-chip" data-var="{{custom}}">{{custom}}</button>
+                            </div>
+                        </div>
+
+                        <div class="bulk-subject-bar">
+                            <label for="bulk-subject">Subject</label>
+                            <input type="text" id="bulk-subject" placeholder="Hi {{name}}, your files are ready">
+                        </div>
+
+                        <div class="bulk-message-wrap">
+                            <textarea id="bulk-message" placeholder="Hi {{name}},&#10;&#10;Please find your personalized attachment below.&#10;&#10;Best regards,"></textarea>
+                        </div>
+
+                        <div class="bulk-template-bar">
+                            <div class="bulk-template-bar-left">
+                                <label class="checkbox-label">
+                                    <input type="checkbox" id="bulk-is-html">
+                                    <span>Send as HTML</span>
+                                </label>
+                                <input type="file" id="bulk-shared-files" multiple hidden>
+                                <button type="button" id="bulk-shared-attach-btn" class="btn btn-secondary btn-sm">
+                                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="m21.44 11.05-9.19 9.19a6 6 0 0 1-8.49-8.49l8.57-8.57A4 4 0 1 1 18 8.84l-8.59 8.57a2 2 0 0 1-2.83-2.83l8.49-8.48"></path>
+                                    </svg>
+                                    <span>Shared asset</span>
+                                </button>
+                            </div>
+                            <div class="asset-chips" id="bulk-shared-list" style="display: none;"></div>
+                        </div>
+                    </div>
+
+                    <!-- Right Half: Spacious Live Preview -->
+                    <div class="bulk-split-col bulk-preview-pane">
+                        <div class="bulk-pane-header">
+                            <span class="bulk-pane-label">Live preview</span>
+                            <div class="preview-nav">
+                                <button type="button" id="bulk-preview-prev" class="icon-btn" title="Previous recipient" aria-label="Previous recipient">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="m15 18-6-6 6-6"></path>
+                                    </svg>
+                                </button>
+                                <select id="bulk-preview-select" class="compact-select preview-select" aria-label="Select recipient to preview"></select>
+                                <span id="bulk-preview-counter" class="preview-counter">0 / 0</span>
+                                <button type="button" id="bulk-preview-next" class="icon-btn" title="Next recipient" aria-label="Next recipient">
+                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                        <path d="m9 18 6-6-6-6"></path>
+                                    </svg>
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="bulk-preview-body" id="bulk-preview-body">
+                            <div class="empty-state">Add a recipient to preview their personalized message</div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </section>
     </div>
 
     <!-- Compose Modal -->

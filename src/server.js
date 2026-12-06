@@ -7,9 +7,9 @@ const mailRoutes = require('./routes/mail.routes');
 const app = express();
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
 
-// Core middleware
-app.use(express.json());
-app.use(express.urlencoded({ extended: true }));
+// Core middleware (25mb limit supports base64 email attachments up to ~18MB)
+app.use(express.json({ limit: '25mb' }));
+app.use(express.urlencoded({ extended: true, limit: '25mb' }));
 app.use(express.static(PUBLIC_DIR));
 
 // API routes
