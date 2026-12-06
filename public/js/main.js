@@ -1,51 +1,64 @@
 import { initPinGate } from './auth.js';
-import { initComposeForm, loadSenderDefaults } from './compose.js';
-import { initInbox } from './inbox.js';
+import {
+    closeComposeModal,
+    initComposeForm,
+    isComposeOpen,
+    loadSenderDefaults,
+    openComposeModal
+} from './compose.js';
+import { fetchEmails, initInbox, stepSelectedEmail } from './inbox.js';
 import { initEmailModal } from './modal.js';
 import { initReplyFeature } from './reply.js';
 
-function showTab(tabName, triggerBtn) {
-    document.querySelectorAll('.tab-content').forEach(tab => {
-        tab.classList.remove('active');
-    });
-
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.classList.remove('active');
-    });
-
-    document.getElementById(`${tabName}-tab`)?.classList.add('active');
-
-    const activeBtn = triggerBtn || document.querySelector(`.tab-btn[data-tab="${tabName}"]`);
-    activeBtn?.classList.add('active');
+function isTypingInField(target) {
+    if (!target) return false;
+    const tag = target.tagName;
+    return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target.isContentEditable;
 }
 
-function initTabsAndShortcuts() {
-    document.querySelectorAll('.tab-btn').forEach(btn => {
-        btn.addEventListener('click', () => {
-            showTab(btn.getAttribute('data-tab'), btn);
-        });
-    });
-
+function initKeyboardShortcuts() {
     document.addEventListener('keydown', (e) => {
-        if (e.altKey && e.key === 's') {
-            e.preventDefault();
-            showTab('send');
+        if (document.body.classList.contains('locked')) return;
+
+        if (e.key === 'Escape') {
+            if (isComposeOpen()) {
+                closeComposeModal();
+                return;
+            }
+            document.getElementById('app-shell')?.classList.remove('reading-open');
+            return;
         }
-        if (e.altKey && e.key === 'r') {
+
+        if (isTypingInField(e.target) || e.metaKey || e.ctrlKey || e.altKey) {
+            return;
+        }
+
+        const key = e.key.toLowerCase();
+        if (key === 'c') {
             e.preventDefault();
-            showTab('receive');
+            openComposeModal();
+        } else if (key === 'r') {
+            e.preventDefault();
+            fetchEmails(1);
+        } else if (key === 'j') {
+            e.preventDefault();
+            stepSelectedEmail(1);
+        } else if (key === 'k') {
+            e.preventDefault();
+            stepSelectedEmail(-1);
         }
     });
 }
 
 window.addEventListener('DOMContentLoaded', () => {
-    initTabsAndShortcuts();
     initComposeForm();
     initInbox();
     initEmailModal();
     initReplyFeature();
-    initPinGate(loadSenderDefaults);
+    initKeyboardShortcuts();
 
-    console.log('📧 MyOwnMail Web Interface loaded!');
-    console.log('💡 Keyboard shortcuts: Alt+S (Send), Alt+R (Receive)');
+    initPinGate(async () => {
+        await loadSenderDefaults();
+        fetchEmails(1);
+    });
 });

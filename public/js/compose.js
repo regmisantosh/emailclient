@@ -1,4 +1,5 @@
 import { lockPinGate } from './auth.js';
+import { escapeHtml, showToast } from './utils.js';
 
 let cachedSenderDefaults = { senderName: '', senderEmail: '', senderAliases: [], supportsCategories: true };
 
@@ -7,6 +8,24 @@ export function getSenderDefaults() {
         ...cachedSenderDefaults,
         senderAliases: [...cachedSenderDefaults.senderAliases]
     };
+}
+
+function populateComposeAliases() {
+    const datalist = document.getElementById('compose-from-options');
+    if (!datalist) return;
+    const unique = [];
+    const seen = new Set();
+
+    for (const addr of [cachedSenderDefaults.senderEmail, ...cachedSenderDefaults.senderAliases]) {
+        const clean = String(addr || '').trim();
+        const lower = clean.toLowerCase();
+        if (clean && !seen.has(lower)) {
+            seen.add(lower);
+            unique.push(clean);
+        }
+    }
+
+    datalist.innerHTML = unique.map(addr => `<option value="${escapeHtml(addr)}"></option>`).join('');
 }
 
 export function applySenderDefaults() {
@@ -19,6 +38,7 @@ export function applySenderDefaults() {
     if (fromEmailField && !fromEmailField.value && cachedSenderDefaults.senderEmail) {
         fromEmailField.value = cachedSenderDefaults.senderEmail;
     }
+    populateComposeAliases();
 }
 
 export async function loadSenderDefaults() {
@@ -36,19 +56,66 @@ export async function loadSenderDefaults() {
             supportsCategories: data.supportsCategories !== false
         };
 
+        const sidebarEmail = document.getElementById('sidebar-email');
+        if (sidebarEmail) {
+            sidebarEmail.textContent = cachedSenderDefaults.senderEmail || 'Connected';
+        }
+
         applySenderDefaults();
 
-        const categorySwitch = document.querySelector('.category-switch');
-        if (categorySwitch) {
-            categorySwitch.style.display = cachedSenderDefaults.supportsCategories ? 'inline-flex' : 'none';
+        // Hide Gmail-only category buttons (Social, Promotions) for non-Gmail IMAP servers
+        if (!cachedSenderDefaults.supportsCategories) {
+            document.querySelectorAll('.category-btn[data-category="social"], .category-btn[data-category="promotions"]').forEach(btn => {
+                btn.style.display = 'none';
+            });
+            const primaryLabel = document.querySelector('.category-btn[data-category="primary"] span');
+            if (primaryLabel) primaryLabel.textContent = 'Inbox';
         }
     } catch (error) {
         console.error('Failed to load sender defaults:', error);
     }
 }
 
+export function openComposeModal() {
+    const modal = document.getElementById('compose-modal');
+    const resultDiv = document.getElementById('send-result');
+    if (!modal) return;
+
+    applySenderDefaults();
+    if (resultDiv) resultDiv.style.display = 'none';
+    modal.style.display = 'flex';
+    document.getElementById('to')?.focus();
+}
+
+export function closeComposeModal() {
+    const modal = document.getElementById('compose-modal');
+    if (!modal || modal.style.display === 'none') return;
+    modal.style.display = 'none';
+}
+
+export function isComposeOpen() {
+    const modal = document.getElementById('compose-modal');
+    return Boolean(modal && modal.style.display !== 'none');
+}
+
 export function initComposeForm() {
     const form = document.getElementById('send-form');
+    const modal = document.getElementById('compose-modal');
+
+    document.getElementById('open-compose-btn')?.addEventListener('click', openComposeModal);
+    document.getElementById('compose-close-btn')?.addEventListener('click', closeComposeModal);
+    document.getElementById('compose-discard-btn')?.addEventListener('click', () => {
+        form?.reset();
+        applySenderDefaults();
+        closeComposeModal();
+    });
+
+    modal?.addEventListener('click', (e) => {
+        if (e.target === modal) {
+            closeComposeModal();
+        }
+    });
+
     if (!form) return;
 
     form.addEventListener('submit', async (e) => {
@@ -88,22 +155,23 @@ export function initComposeForm() {
             const result = await response.json();
 
             if (result.success) {
-                resultDiv.className = 'result success';
-                resultDiv.textContent = `✅ ${result.message} (Message ID: ${result.messageId})`;
                 form.reset();
                 applySenderDefaults();
+                closeComposeModal();
+                showToast('Message sent');
             } else {
-                resultDiv.className = 'result error';
-                resultDiv.textContent = `❌ Error: ${result.error}`;
+                resultDiv.className = 'inline-alert error';
+                resultDiv.textContent = result.error || 'Failed to send message';
+                resultDiv.style.display = 'block';
             }
         } catch (error) {
-            resultDiv.className = 'result error';
-            resultDiv.textContent = `❌ Network error: ${error.message}`;
+            resultDiv.className = 'inline-alert error';
+            resultDiv.textContent = `Network error: ${error.message}`;
+            resultDiv.style.display = 'block';
         } finally {
             submitBtn.disabled = false;
             btnText.style.display = 'inline';
             btnLoader.style.display = 'none';
-            resultDiv.style.display = 'block';
         }
     });
 }

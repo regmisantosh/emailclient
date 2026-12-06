@@ -3,250 +3,379 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MyOwnMail - Email Client</title>
+    <title>MyOwnMail</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
-    <!-- Retro access gate -->
-    <div id="pin-overlay" class="pin-overlay">
-        <div class="pin-noise"></div>
-        <div class="pin-frame">
-            <div class="pin-header">MYOWNMAIL ACCESS TERMINAL</div>
-            <div class="pin-subhead">ENTER 6-DIGIT ACCESS PIN</div>
-            <div class="pin-cta">"Security is not a product, but a process."</div>
-            <div class="pin-form">
-                <input id="pin-input" type="password" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="off" placeholder="••••••">
-                <button id="pin-submit" class="btn btn-primary">Unlock</button>
+    <!-- PIN Unlock Screen -->
+    <div id="pin-overlay" class="pin-overlay" style="display: none;">
+        <div class="pin-card" id="pin-card">
+            <div class="pin-logo" aria-hidden="true">
+                <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="2" y="4" width="20" height="16" rx="3"></rect>
+                    <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+                </svg>
             </div>
-            <div class="pin-status" id="pin-status">Awaiting credentials...</div>
-            <div class="pin-bars">
-                <span></span><span></span><span></span><span></span>
+            <h1 class="pin-title">MyOwnMail</h1>
+            <p class="pin-subtitle">Enter your 6-digit access PIN to continue</p>
+
+            <div class="pin-input-row">
+                <input
+                    id="pin-input"
+                    type="password"
+                    inputmode="numeric"
+                    pattern="\d{6}"
+                    maxlength="6"
+                    autocomplete="one-time-code"
+                    placeholder="••••••"
+                    aria-label="6-digit access PIN"
+                >
+                <button id="pin-submit" type="button" class="btn btn-primary">Unlock</button>
             </div>
+            <div class="pin-status" id="pin-status" role="status" aria-live="polite"></div>
         </div>
     </div>
 
-    <div class="container">
-        <header>
-            <h1>📧 MyOwnMail</h1>
-            <p class="subtitle">Send and Receive Emails</p>
-        </header>
-
-        <nav class="tabs">
-            <button class="tab-btn active" data-tab="send">✉️ Send Email</button>
-            <button class="tab-btn" data-tab="receive">📬 Inbox</button>
-        </nav>
-
-        <!-- Send Email Tab -->
-        <div id="send-tab" class="tab-content active">
-            <div class="card">
-                <h2>✉️ Compose Email</h2>
-                <form id="send-form">
-                    <div class="form-group">
-                        <label for="fromName">Your Name (Sender):</label>
-                        <input type="text" id="fromName" name="fromName" placeholder="Your Name" required>
+    <!-- Main Email Client Shell -->
+    <div class="app-shell" id="app-shell">
+        <!-- Left Sidebar -->
+        <aside class="sidebar" id="sidebar">
+            <div class="sidebar-top">
+                <div class="brand">
+                    <span class="brand-mark" aria-hidden="true">
+                        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <rect x="2" y="4" width="20" height="16" rx="3"></rect>
+                            <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+                        </svg>
+                    </span>
+                    <div class="brand-text">
+                        <span class="brand-name">MyOwnMail</span>
+                        <span class="brand-email" id="sidebar-email">Connecting...</span>
                     </div>
+                </div>
 
-                    <div class="form-group">
-                        <label for="fromEmail">Your Email (Sender):</label>
-                        <input type="email" id="fromEmail" name="fromEmail" placeholder="you@example.com" required>
-                        <small style="color: #999; font-size: 0.85rem; display: block; margin-top: 5px;">💡 Must match your SMTP credentials</small>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="to">To:</label>
-                        <input type="email" id="to" name="to" placeholder="recipient@example.com" required>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="subject">Subject:</label>
-                        <input type="text" id="subject" name="subject" placeholder="Email subject" required>
-                    </div>
-
-                    <div class="form-group">
-                        <label for="message">Message:</label>
-                        <textarea id="message" name="message" rows="10" placeholder="Type your message here..." required></textarea>
-                    </div>
-
-                    <div class="form-group checkbox-group">
-                        <label>
-                            <input type="checkbox" id="isHtml" name="isHtml">
-                            HTML Format
-                        </label>
-                    </div>
-
-                    <button type="submit" class="btn btn-primary">
-                        <span class="btn-text">Send Email</span>
-                        <span class="btn-loader" style="display: none;">Sending...</span>
-                    </button>
-                </form>
-
-                <div id="send-result" class="result" style="display: none;"></div>
+                <button type="button" id="open-compose-btn" class="btn btn-primary compose-trigger">
+                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M12 20h9"></path>
+                        <path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"></path>
+                    </svg>
+                    <span>Compose</span>
+                </button>
             </div>
-        </div>
 
-        <!-- Receive Email Tab -->
-        <div id="receive-tab" class="tab-content">
-            <div class="card">
-                <div class="inbox-header">
-                    <h2>📬 Inbox</h2>
-                    <div class="inbox-controls">
-                        <div class="category-switch" role="tablist" aria-label="Inbox categories">
-                            <button class="category-btn active" data-category="primary" role="tab" aria-selected="true">Primary</button>
-                            <button class="category-btn" data-category="social" role="tab" aria-selected="false">Social</button>
-                            <button class="category-btn" data-category="promotions" role="tab" aria-selected="false">Promotions</button>
-                            <button class="category-btn" data-category="spam" role="tab" aria-selected="false">Spam</button>
-                        </div>
-                        <label for="max-emails">Per page:</label>
-                        <select id="max-emails">
-                            <option value="5">5 emails</option>
-                            <option value="10" selected>10 emails</option>
-                            <option value="20">20 emails</option>
-                            <option value="50">50 emails</option>
+            <nav class="folder-nav category-switch" role="tablist" aria-label="Mailboxes">
+                <button type="button" class="folder-btn category-btn active" data-category="primary" role="tab" aria-selected="true">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <polyline points="22 12 16 12 14 15 10 15 8 12 2 12"></polyline>
+                        <path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"></path>
+                    </svg>
+                    <span>Primary</span>
+                </button>
+                <button type="button" class="folder-btn category-btn" data-category="social" role="tab" aria-selected="false">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"></path>
+                        <circle cx="9" cy="7" r="4"></circle>
+                        <path d="M22 21v-2a4 4 0 0 0-3-3.87"></path>
+                        <path d="M16 3.13a4 4 0 0 1 0 7.75"></path>
+                    </svg>
+                    <span>Social</span>
+                </button>
+                <button type="button" class="folder-btn category-btn" data-category="promotions" role="tab" aria-selected="false">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M20.59 13.41 13.42 20.58a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"></path>
+                        <line x1="7" y1="7" x2="7.01" y2="7"></line>
+                    </svg>
+                    <span>Promotions</span>
+                </button>
+                <button type="button" class="folder-btn category-btn" data-category="spam" role="tab" aria-selected="false">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                        <circle cx="12" cy="12" r="10"></circle>
+                        <line x1="12" y1="8" x2="12" y2="12"></line>
+                        <line x1="12" y1="16" x2="12.01" y2="16"></line>
+                    </svg>
+                    <span>Spam</span>
+                </button>
+            </nav>
+
+            <div class="sidebar-footer">
+                <div class="shortcut-row"><span>Compose</span><kbd>C</kbd></div>
+                <div class="shortcut-row"><span>Refresh</span><kbd>R</kbd></div>
+                <div class="shortcut-row"><span>Next / Prev</span><span><kbd>J</kbd> <kbd>K</kbd></span></div>
+            </div>
+        </aside>
+
+        <!-- Inbox List Column -->
+        <section class="list-pane" id="list-pane" aria-label="Message list">
+            <header class="list-toolbar">
+                <div class="list-title-row">
+                    <h2 class="list-heading" id="folder-heading">Primary</h2>
+                    <div class="toolbar-actions">
+                        <select id="max-emails" class="compact-select" aria-label="Messages per page" title="Messages per page">
+                            <option value="10" selected>10</option>
+                            <option value="20">20</option>
+                            <option value="50">50</option>
                         </select>
-                        <button id="refresh-btn" class="btn btn-secondary">
-                            <span id="fetch-text">🔄 Refresh</span>
-                            <span id="fetch-loader" style="display: none;">Loading...</span>
+                        <button type="button" id="refresh-btn" class="icon-btn" title="Refresh (R)" aria-label="Refresh inbox">
+                            <svg id="refresh-icon" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="M21 12a9 9 0 0 0-9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
+                                <path d="M3 3v5h5"></path>
+                                <path d="M3 12a9 9 0 0 0 9 9 9.75 9.75 0 0 0 6.74-2.74L21 16"></path>
+                                <path d="M16 16h5v5"></path>
+                            </svg>
                         </button>
                     </div>
                 </div>
 
-                <div id="pagination-top" class="pagination" style="display: none;">
-                    <button data-page-dir="prev" id="prev-btn" class="btn btn-secondary">← Previous</button>
-                    <span id="page-info">Page 1 of 1</span>
-                    <button data-page-dir="next" id="next-btn" class="btn btn-secondary">Next →</button>
+                <div class="search-row">
+                    <div class="search-input-wrap">
+                        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <circle cx="11" cy="11" r="8"></circle>
+                            <path d="m21 21-4.3-4.3"></path>
+                        </svg>
+                        <input type="search" id="inbox-search" placeholder="Filter messages..." autocomplete="off">
+                    </div>
                 </div>
 
-                <div id="email-list" class="email-list">
-                    <p class="placeholder">Click "Refresh" to load your emails</p>
+                <div class="pagination-bar" id="pagination-bar" style="display: none;">
+                    <span class="page-summary" id="page-info"></span>
+                    <div class="page-controls">
+                        <button type="button" data-page-dir="prev" id="prev-btn" class="icon-btn" title="Previous page" aria-label="Previous page">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="m15 18-6-6 6-6"></path>
+                            </svg>
+                        </button>
+                        <button type="button" data-page-dir="next" id="next-btn" class="icon-btn" title="Next page" aria-label="Next page">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                                <path d="m9 18 6-6-6-6"></path>
+                            </svg>
+                        </button>
+                    </div>
                 </div>
+            </header>
 
-                <div id="pagination-bottom" class="pagination" style="display: none;">
-                    <button data-page-dir="prev" id="prev-btn-bottom" class="btn btn-secondary">← Previous</button>
-                    <span id="page-info-bottom">Page 1 of 1</span>
-                    <button data-page-dir="next" id="next-btn-bottom" class="btn btn-secondary">Next →</button>
+            <div id="email-list" class="email-list">
+                <div class="empty-state">
+                    <p>Unlock to load messages</p>
                 </div>
             </div>
-        </div>
+        </section>
 
-        <!-- Email Viewer Modal -->
-        <div id="email-modal" class="modal" style="display: none;">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h2 id="modal-subject">Email Subject</h2>
-                    <button id="modal-close-btn" class="modal-close">&times;</button>
+        <!-- Reading Pane -->
+        <main class="reader-pane" id="reader-pane" aria-label="Email viewer">
+            <!-- Empty State when no message selected -->
+            <div class="reader-empty" id="reader-empty">
+                <div class="reader-empty-icon" aria-hidden="true">
+                    <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+                        <rect x="2" y="4" width="20" height="16" rx="3"></rect>
+                        <path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"></path>
+                    </svg>
                 </div>
-                <div class="modal-body">
-                    <div class="email-details">
-                        <div class="email-details-row">
-                            <span class="email-details-label">From:</span>
-                            <span class="email-details-value" id="modal-from"></span>
-                        </div>
-                        <div class="email-details-row">
-                            <span class="email-details-label">To:</span>
-                            <span class="email-details-value" id="modal-to"></span>
-                        </div>
-                        <div class="email-details-row" id="modal-cc-row" style="display: none;">
-                            <span class="email-details-label">CC:</span>
-                            <span class="email-details-value" id="modal-cc"></span>
-                        </div>
-                        <div class="email-details-row" id="modal-bcc-row" style="display: none;">
-                            <span class="email-details-label">BCC:</span>
-                            <span class="email-details-value" id="modal-bcc"></span>
-                        </div>
-                        <div class="email-details-row" id="modal-replyto-row" style="display: none;">
-                            <span class="email-details-label">Reply-To:</span>
-                            <span class="email-details-value" id="modal-replyto"></span>
-                        </div>
-                        <div class="email-details-row">
-                            <span class="email-details-label">Date:</span>
-                            <span class="email-details-value" id="modal-date"></span>
-                        </div>
-                        <div class="email-details-row" id="modal-attachments-row" style="display: none;">
-                            <span class="email-details-label">Attachments:</span>
-                            <span class="email-details-value" id="modal-attachments"></span>
-                        </div>
+                <p class="reader-empty-title">Select a message to read</p>
+                <p class="reader-empty-sub">Use <kbd>J</kbd> and <kbd>K</kbd> to step through your inbox, or press <kbd>C</kbd> to compose.</p>
+            </div>
+
+            <!-- Active Email View -->
+            <article class="reader-content" id="reader-content" style="display: none;">
+                <header class="reader-topbar">
+                    <button type="button" id="reader-back-btn" class="btn btn-ghost reader-back-btn">
+                        <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                            <path d="m15 18-6-6 6-6"></path>
+                        </svg>
+                        <span>Back</span>
+                    </button>
+
+                    <div class="segmented-control" role="tablist" aria-label="Message format">
+                        <button type="button" class="segmented-btn modal-tab-btn active" data-modal-tab="html">Formatted</button>
+                        <button type="button" class="segmented-btn modal-tab-btn" data-modal-tab="text">Plain text</button>
                     </div>
-                    
-                    <div class="modal-tabs">
-                        <button class="modal-tab-btn active" data-modal-tab="html">📄 View Email</button>
-                        <button class="modal-tab-btn" data-modal-tab="text">📝 Plain Text</button>
-                    </div>
-                    
-                    <div id="modal-html-content" class="modal-email-content">
-                        <iframe id="email-iframe" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" frameborder="0"></iframe>
-                    </div>
-                    
-                    <div id="modal-text-content" class="modal-email-content" style="display: none;">
-                        <pre id="modal-text"></pre>
+                </header>
+
+                <div class="reader-scroll" id="reader-scroll">
+                    <h1 class="reader-subject" id="modal-subject"></h1>
+
+                    <div class="reader-meta-card">
+                        <div class="reader-sender-row">
+                            <div class="avatar avatar-md" id="reader-avatar"></div>
+                            <div class="reader-sender-info">
+                                <div class="reader-from-line">
+                                    <span class="reader-from" id="modal-from"></span>
+                                    <span class="reader-date" id="modal-date"></span>
+                                </div>
+                                <div class="reader-sub-line">
+                                    <span class="meta-label">To</span>
+                                    <span id="modal-to"></span>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div class="reader-extra-meta">
+                            <div class="meta-row" id="modal-cc-row" style="display: none;">
+                                <span class="meta-label">Cc</span>
+                                <span id="modal-cc"></span>
+                            </div>
+                            <div class="meta-row" id="modal-bcc-row" style="display: none;">
+                                <span class="meta-label">Bcc</span>
+                                <span id="modal-bcc"></span>
+                            </div>
+                            <div class="meta-row" id="modal-replyto-row" style="display: none;">
+                                <span class="meta-label">Reply-To</span>
+                                <span id="modal-replyto"></span>
+                            </div>
+                            <div class="meta-row" id="modal-attachments-row" style="display: none;">
+                                <span class="meta-label">Attachments</span>
+                                <span id="modal-attachments" class="attachment-list"></span>
+                            </div>
+                        </div>
                     </div>
 
-                    <!-- Gmail-style Reply Actions -->
-                    <div class="modal-actions" id="modal-actions">
-                        <button type="button" id="reply-btn" class="btn btn-secondary">↩️ Reply</button>
-                        <button type="button" id="reply-all-btn" class="btn btn-secondary" style="display: none;">↩️ Reply All</button>
+                    <div id="modal-html-content" class="reader-body">
+                        <iframe id="email-iframe" sandbox="allow-popups allow-popups-to-escape-sandbox" referrerpolicy="no-referrer" frameborder="0" title="Email content"></iframe>
+                    </div>
+
+                    <div id="modal-text-content" class="reader-body" style="display: none;">
+                        <pre id="modal-text" class="plain-text-body"></pre>
+                    </div>
+
+                    <!-- Reply Action Bar -->
+                    <div class="reader-actions" id="modal-actions">
+                        <button type="button" id="reply-btn" class="btn btn-secondary">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="9 17 4 12 9 7"></polyline>
+                                <path d="M20 18v-2a4 4 0 0 0-4-4H4"></path>
+                            </svg>
+                            <span>Reply</span>
+                        </button>
+                        <button type="button" id="reply-all-btn" class="btn btn-secondary" style="display: none;">
+                            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                                <polyline points="7 17 2 12 7 7"></polyline>
+                                <polyline points="12 17 7 12 12 7"></polyline>
+                                <path d="M22 18v-2a4 4 0 0 0-4-4H7"></path>
+                            </svg>
+                            <span>Reply All</span>
+                        </button>
                     </div>
 
                     <!-- Inline Reply Composer -->
                     <form id="reply-box" class="reply-box" style="display: none;">
                         <div class="reply-box-header">
-                            <span id="reply-box-title">↩️ Reply</span>
-                            <button type="button" id="reply-cc-toggle" class="reply-link-btn">+ Cc</button>
+                            <span id="reply-box-title" class="reply-box-title">Reply</span>
+                            <button type="button" id="reply-cc-toggle" class="text-btn">Add Cc</button>
                         </div>
 
-                        <div class="reply-field">
-                            <label for="reply-from">From:</label>
+                        <div class="field-line">
+                            <label for="reply-from">From</label>
                             <input type="email" id="reply-from" list="reply-from-options" required placeholder="you@example.com">
                             <datalist id="reply-from-options"></datalist>
-                            <span id="reply-alias-badge" class="reply-alias-badge" style="display: none;">Alias</span>
+                            <span id="reply-alias-badge" class="badge" style="display: none;">Alias</span>
                         </div>
 
-                        <div class="reply-field">
-                            <label for="reply-to">To:</label>
+                        <div class="field-line">
+                            <label for="reply-to">To</label>
                             <input type="text" id="reply-to" required placeholder="recipient@example.com">
                         </div>
 
-                        <div class="reply-field" id="reply-cc-row" style="display: none;">
-                            <label for="reply-cc">Cc:</label>
+                        <div class="field-line" id="reply-cc-row" style="display: none;">
+                            <label for="reply-cc">Cc</label>
                             <input type="text" id="reply-cc" placeholder="cc@example.com">
                         </div>
 
-                        <div class="reply-field">
-                            <label for="reply-subject">Subject:</label>
+                        <div class="field-line">
+                            <label for="reply-subject">Subject</label>
                             <input type="text" id="reply-subject" required>
                         </div>
 
                         <div class="reply-editor">
-                            <textarea id="reply-message" rows="6" placeholder="Write your reply... (Ctrl+Enter to send)" required></textarea>
+                            <textarea id="reply-message" rows="6" placeholder="Write a reply... (Ctrl+Enter to send)" required></textarea>
                         </div>
 
                         <div class="reply-quote-controls">
-                            <button type="button" id="reply-quote-toggle" class="reply-trim-btn" title="Show/hide trimmed content">•••</button>
-                            <label class="reply-quote-checkbox">
+                            <button type="button" id="reply-quote-toggle" class="trim-btn" title="Show/hide quoted message">•••</button>
+                            <label class="checkbox-label">
                                 <input type="checkbox" id="reply-include-quote" checked>
-                                Include quoted message
+                                <span>Include quoted message</span>
                             </label>
                         </div>
 
                         <pre id="reply-quote-preview" class="reply-quote-preview" style="display: none;"></pre>
 
                         <div class="reply-footer">
-                            <button type="submit" id="reply-send-btn" class="btn btn-primary reply-send-btn">
+                            <button type="submit" id="reply-send-btn" class="btn btn-primary">
                                 <span class="btn-text">Send Reply</span>
                                 <span class="btn-loader" style="display: none;">Sending...</span>
                             </button>
                             <button type="button" id="reply-cancel-btn" class="btn btn-ghost">Discard</button>
                         </div>
 
-                        <div id="reply-result" class="result" style="display: none;"></div>
+                        <div id="reply-result" class="inline-alert" style="display: none;"></div>
                     </form>
                 </div>
-            </div>
-        </div>
-
-        <footer>
-            <p>MyOwnMail &copy; 2025 | Powered by Node.js &amp; Nodemailer</p>
-        </footer>
+            </article>
+        </main>
     </div>
+
+    <!-- Compose Modal -->
+    <div id="compose-modal" class="sheet-backdrop" style="display: none;" role="dialog" aria-modal="true" aria-labelledby="compose-heading">
+        <div class="compose-dialog">
+            <header class="compose-header">
+                <h2 id="compose-heading">New message</h2>
+                <button type="button" id="compose-close-btn" class="icon-btn" aria-label="Close composer" title="Close (Esc)">
+                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                        <path d="M18 6 6 18"></path>
+                        <path d="m6 6 12 12"></path>
+                    </svg>
+                </button>
+            </header>
+
+            <form id="send-form" class="compose-form">
+                <div class="compose-fields">
+                    <div class="field-line">
+                        <label for="fromName">Name</label>
+                        <input type="text" id="fromName" name="fromName" placeholder="Your name" required>
+                    </div>
+                    <div class="field-line">
+                        <label for="fromEmail">From</label>
+                        <input type="email" id="fromEmail" name="fromEmail" list="compose-from-options" placeholder="you@example.com" required>
+                        <datalist id="compose-from-options"></datalist>
+                    </div>
+                    <div class="field-line">
+                        <label for="to">To</label>
+                        <input type="text" id="to" name="to" placeholder="recipient@example.com" required>
+                    </div>
+                    <div class="field-line">
+                        <label for="subject">Subject</label>
+                        <input type="text" id="subject" name="subject" placeholder="Subject" required>
+                    </div>
+                </div>
+
+                <div class="compose-body">
+                    <textarea id="message" name="message" rows="10" placeholder="Write your message..." required></textarea>
+                </div>
+
+                <div id="send-result" class="inline-alert" style="display: none;"></div>
+
+                <footer class="compose-footer">
+                    <label class="checkbox-label">
+                        <input type="checkbox" id="isHtml" name="isHtml">
+                        <span>Send as HTML</span>
+                    </label>
+
+                    <div class="compose-footer-actions">
+                        <button type="button" id="compose-discard-btn" class="btn btn-ghost">Discard</button>
+                        <button type="submit" class="btn btn-primary">
+                            <span class="btn-text">Send</span>
+                            <span class="btn-loader" style="display: none;">Sending...</span>
+                        </button>
+                    </div>
+                </footer>
+            </form>
+        </div>
+    </div>
+
+    <!-- Subtle Toast Container -->
+    <div id="toast-container" class="toast-container" aria-live="polite"></div>
 
     <script type="module" src="js/main.js"></script>
 </body>

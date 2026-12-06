@@ -1,6 +1,6 @@
 import { lockPinGate } from './auth.js';
 import { getSenderDefaults } from './compose.js';
-import { escapeHtml, extractEmailAddresses } from './utils.js';
+import { escapeHtml, extractEmailAddresses, showToast } from './utils.js';
 
 let activeEmail = null;
 let currentQuote = { header: '', plainBody: '', fullPlain: '' };
@@ -220,7 +220,7 @@ export function prepareReplyForEmail(email) {
     if (replyAllBtn) {
         const detectedAlias = detectReplyFromAlias(email);
         const { ccAddresses } = computeReplyRecipients(email, detectedAlias);
-        replyAllBtn.style.display = ccAddresses.length > 0 ? 'inline-block' : 'none';
+        replyAllBtn.style.display = ccAddresses.length > 0 ? 'inline-flex' : 'none';
     }
 }
 
@@ -271,7 +271,7 @@ function openReplyComposer(replyAll = false) {
     const detectedAlias = detectReplyFromAlias(activeEmail);
     const { toAddresses, ccAddresses } = computeReplyRecipients(activeEmail, detectedAlias);
 
-    titleEl.textContent = replyAll ? '↩️ Reply All' : '↩️ Reply';
+    titleEl.textContent = replyAll ? 'Reply All' : 'Reply';
     fromInput.value = detectedAlias;
     populateFromSuggestions(detectedAlias);
     updateAliasBadge(detectedAlias);
@@ -354,8 +354,8 @@ export function initReplyFeature() {
         const includeQuote = document.getElementById('reply-include-quote').checked;
 
         if (!replyText.trim()) {
-            resultDiv.className = 'result error';
-            resultDiv.textContent = '❌ Please write a reply message.';
+            resultDiv.className = 'inline-alert error';
+            resultDiv.textContent = 'Please write a reply message.';
             resultDiv.style.display = 'block';
             return;
         }
@@ -394,18 +394,16 @@ export function initReplyFeature() {
             const result = await response.json();
 
             if (result.success) {
-                resultDiv.className = 'result success';
-                resultDiv.textContent = `✅ Reply sent! (Message ID: ${result.messageId})`;
-                resultDiv.style.display = 'block';
-                messageInput.value = '';
+                resetReplyBox();
+                showToast('Reply sent');
             } else {
-                resultDiv.className = 'result error';
-                resultDiv.textContent = `❌ Error: ${result.error}`;
+                resultDiv.className = 'inline-alert error';
+                resultDiv.textContent = result.error || 'Failed to send reply';
                 resultDiv.style.display = 'block';
             }
         } catch (error) {
-            resultDiv.className = 'result error';
-            resultDiv.textContent = `❌ Network error: ${error.message}`;
+            resultDiv.className = 'inline-alert error';
+            resultDiv.textContent = `Network error: ${error.message}`;
             resultDiv.style.display = 'block';
         } finally {
             sendBtn.disabled = false;

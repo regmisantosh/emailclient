@@ -23,18 +23,40 @@ export function extractEmailAddresses(headerText) {
     return result;
 }
 
+export function extractSenderDisplay(fromHeader) {
+    const raw = String(fromHeader || '').trim();
+    if (!raw) return 'Unknown';
+    const angleIdx = raw.indexOf('<');
+    if (angleIdx > 0) {
+        const name = raw.slice(0, angleIdx).trim().replace(/^["']|["']$/g, '');
+        if (name) return name;
+    }
+    const addr = extractEmailAddresses(raw)[0];
+    return addr || raw;
+}
+
+export function getInitials(label) {
+    const clean = String(label || '').replace(/[^a-zA-Z0-9\s]/g, ' ').trim();
+    if (!clean) return '?';
+    const parts = clean.split(/\s+/).filter(Boolean);
+    if (parts.length === 1) {
+        return parts[0].slice(0, 2).toUpperCase();
+    }
+    return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+}
+
 export function formatBytes(bytes) {
-    if (!bytes) return '0 Bytes';
+    if (!bytes) return '0 B';
     const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const sizes = ['B', 'KB', 'MB', 'GB'];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return `${Math.round((bytes / Math.pow(k, i)) * 100) / 100} ${sizes[i]}`;
+    return `${Math.round((bytes / Math.pow(k, i)) * 10) / 10} ${sizes[i]}`;
 }
 
 export function formatDate(dateString) {
-    if (!dateString) return 'Unknown';
+    if (!dateString) return '';
     const date = new Date(dateString);
-    if (Number.isNaN(date.getTime())) return 'Unknown';
+    if (Number.isNaN(date.getTime())) return '';
 
     const now = new Date();
     const startOfToday = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -42,17 +64,30 @@ export function formatDate(dateString) {
     const diffDays = Math.round((startOfToday - startOfEmailDay) / (1000 * 60 * 60 * 24));
 
     if (diffDays === 0) {
-        return `Today at ${date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' })}`;
+        return date.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
     }
     if (diffDays === 1) {
         return 'Yesterday';
     }
-    if (diffDays > 1 && diffDays < 7) {
-        return `${diffDays} days ago`;
+    if (date.getFullYear() === now.getFullYear()) {
+        return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
     }
-    return date.toLocaleDateString('en-US', {
-        year: 'numeric',
-        month: 'short',
-        day: 'numeric'
-    });
+    return date.toLocaleDateString('en-US', { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+export function showToast(message, tone = 'default') {
+    const container = document.getElementById('toast-container');
+    if (!container) return;
+
+    const toast = document.createElement('div');
+    toast.className = `toast${tone === 'error' ? ' toast-error' : ''}`;
+    toast.textContent = message;
+    container.appendChild(toast);
+
+    requestAnimationFrame(() => toast.classList.add('visible'));
+
+    setTimeout(() => {
+        toast.classList.remove('visible');
+        setTimeout(() => toast.remove(), 220);
+    }, 3200);
 }

@@ -40,8 +40,9 @@ MyOwnMail/
         ├── auth.js            # PIN gate UI & session handling
         ├── compose.js         # Send form & sender defaults
         ├── inbox.js           # Inbox/Spam listing, categories & pagination
-        ├── modal.js           # Email viewer modal & HTML sanitization
-        └── utils.js           # Shared formatting & escaping helpers
+        ├── modal.js           # Reading pane & HTML sanitization
+        ├── reply.js           # Inline Reply / Reply All & alias detection
+        └── utils.js           # Shared formatting, escaping & toast helpers
 ```
 
 ## Prerequisites
@@ -130,7 +131,7 @@ Then open your browser to: **http://localhost:3000**
 - 📧 **Send Tab**: Compose and send emails with HTML support
 - 📬 **Inbox Tab**: View and read received emails
 - 🎨 Beautiful, responsive design
-- ⌨️ Keyboard shortcuts: `Alt+S` (Send), `Alt+R` (Receive)
+- ⌨️ Keyboard shortcuts: `C` (Compose), `R` (Refresh), `J`/`K` (Next/Previous message), `Esc` (Close)
 
 ---
 
