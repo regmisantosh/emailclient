@@ -14,6 +14,7 @@ router.get('/sender-defaults', (req, res) => {
   res.json({
     senderName: config.sender.name,
     senderEmail: config.sender.email || '',
+    senderAliases: config.sender.aliases || [],
     supportsCategories: config.imap.isGmail
   });
 });

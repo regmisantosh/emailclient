@@ -49,13 +49,77 @@ function buildQuoteData(email) {
     };
 }
 
-function computeReplyRecipients(email) {
+function isPlusAliasOf(candidate, primary) {
+    if (!candidate || !primary) return false;
+    const [candLocal, candDomain] = candidate.toLowerCase().split('@');
+    const [primLocal, primDomain] = primary.toLowerCase().split('@');
+    if (!candDomain || candDomain !== primDomain) return false;
+    return candLocal.startsWith(`${primLocal}+`);
+}
+
+function detectReplyFromAlias(email) {
+    const { senderEmail, senderAliases } = getSenderDefaults();
+    const primary = (senderEmail || '').trim();
+    const primaryLower = primary.toLowerCase();
+
+    const fromSet = new Set([
+        ...extractEmailAddresses(email.from),
+        ...extractEmailAddresses(email.replyTo)
+    ].map(a => a.toLowerCase()));
+
+    const deliveredAddresses = (email.deliveredTo || []).flatMap(h => extractEmailAddresses(h));
+    const toAddresses = extractEmailAddresses(email.to);
+    const ccAddresses = extractEmailAddresses(email.cc);
+    const allRecipientAddresses = [...deliveredAddresses, ...toAddresses, ...ccAddresses];
+
+    // 1. Prefer an explicitly configured alias from SENDER_ALIASES that received the message
+    const configuredAliasSet = new Set(senderAliases.map(a => a.toLowerCase()));
+    if (configuredAliasSet.size > 0) {
+        const matchedConfigured = allRecipientAddresses.find(addr => configuredAliasSet.has(addr.toLowerCase()));
+        if (matchedConfigured) {
+            return matchedConfigured;
+        }
+    }
+
+    // 2. Check delivery headers (X-Original-To, Envelope-To, Delivered-To, X-Forwarded-To) for a non-primary alias
+    const deliveredAlias = deliveredAddresses.find(addr => {
+        const lower = addr.toLowerCase();
+        return lower !== primaryLower && !fromSet.has(lower);
+    });
+    if (deliveredAlias) {
+        return deliveredAlias;
+    }
+
+    // 3. Check for a Gmail "+alias" variant of the primary address in To/Cc
+    const plusAlias = [...toAddresses, ...ccAddresses].find(addr => isPlusAliasOf(addr, primary));
+    if (plusAlias) {
+        return plusAlias;
+    }
+
+    // 4. If primary email is not in To/Cc, the message arrived via an alias in To (e.g. forwarded custom domain)
+    const primaryInToOrCc = [...toAddresses, ...ccAddresses].some(addr => addr.toLowerCase() === primaryLower);
+    if (!primaryInToOrCc) {
+        const toAlias = toAddresses.find(addr => !fromSet.has(addr.toLowerCase()));
+        if (toAlias) {
+            return toAlias;
+        }
+    }
+
+    return primary;
+}
+
+function computeReplyRecipients(email, replyFromEmail = '') {
     const replyToList = extractEmailAddresses(email.replyTo);
     const toAddresses = replyToList.length > 0
         ? replyToList
         : extractEmailAddresses(email.from);
 
-    const selfEmail = (getSenderDefaults().senderEmail || '').toLowerCase();
+    const { senderEmail, senderAliases } = getSenderDefaults();
+    const ownEmails = new Set([
+        senderEmail,
+        replyFromEmail,
+        ...senderAliases
+    ].filter(Boolean).map(a => a.toLowerCase()));
     const toSet = new Set(toAddresses.map(a => a.toLowerCase()));
 
     const allOtherCandidates = [
@@ -67,7 +131,7 @@ function computeReplyRecipients(email) {
     const ccSeen = new Set();
     for (const addr of allOtherCandidates) {
         const lower = addr.toLowerCase();
-        if (lower !== selfEmail && !toSet.has(lower) && !ccSeen.has(lower)) {
+        if (!ownEmails.has(lower) && !toSet.has(lower) && !ccSeen.has(lower)) {
             ccSeen.add(lower);
             ccAddresses.push(addr);
         }
@@ -154,9 +218,37 @@ export function prepareReplyForEmail(email) {
 
     const replyAllBtn = document.getElementById('reply-all-btn');
     if (replyAllBtn) {
-        const { ccAddresses } = computeReplyRecipients(email);
+        const detectedAlias = detectReplyFromAlias(email);
+        const { ccAddresses } = computeReplyRecipients(email, detectedAlias);
         replyAllBtn.style.display = ccAddresses.length > 0 ? 'inline-block' : 'none';
     }
+}
+
+function updateAliasBadge(fromEmailValue) {
+    const badge = document.getElementById('reply-alias-badge');
+    if (!badge) return;
+    const primary = (getSenderDefaults().senderEmail || '').toLowerCase();
+    const current = String(fromEmailValue || '').trim().toLowerCase();
+    badge.style.display = current && primary && current !== primary ? 'inline-block' : 'none';
+}
+
+function populateFromSuggestions(detectedAlias) {
+    const datalist = document.getElementById('reply-from-options');
+    if (!datalist) return;
+    const { senderEmail, senderAliases } = getSenderDefaults();
+    const unique = [];
+    const seen = new Set();
+
+    for (const addr of [detectedAlias, ...senderAliases, senderEmail]) {
+        const clean = String(addr || '').trim();
+        const lower = clean.toLowerCase();
+        if (clean && !seen.has(lower)) {
+            seen.add(lower);
+            unique.push(clean);
+        }
+    }
+
+    datalist.innerHTML = unique.map(addr => `<option value="${escapeHtml(addr)}"></option>`).join('');
 }
 
 function openReplyComposer(replyAll = false) {
@@ -165,6 +257,7 @@ function openReplyComposer(replyAll = false) {
     const replyBox = document.getElementById('reply-box');
     const modalActions = document.getElementById('modal-actions');
     const titleEl = document.getElementById('reply-box-title');
+    const fromInput = document.getElementById('reply-from');
     const toInput = document.getElementById('reply-to');
     const ccRow = document.getElementById('reply-cc-row');
     const ccInput = document.getElementById('reply-cc');
@@ -175,9 +268,14 @@ function openReplyComposer(replyAll = false) {
     const includeQuoteCheckbox = document.getElementById('reply-include-quote');
     const resultDiv = document.getElementById('reply-result');
 
-    const { toAddresses, ccAddresses } = computeReplyRecipients(activeEmail);
+    const detectedAlias = detectReplyFromAlias(activeEmail);
+    const { toAddresses, ccAddresses } = computeReplyRecipients(activeEmail, detectedAlias);
 
     titleEl.textContent = replyAll ? '↩️ Reply All' : '↩️ Reply';
+    fromInput.value = detectedAlias;
+    populateFromSuggestions(detectedAlias);
+    updateAliasBadge(detectedAlias);
+
     toInput.value = toAddresses.join(', ');
     subjectInput.value = buildReplySubject(activeEmail.subject);
     messageInput.value = '';
@@ -212,11 +310,13 @@ export function initReplyFeature() {
     const ccInput = document.getElementById('reply-cc');
     const quoteToggle = document.getElementById('reply-quote-toggle');
     const quotePreview = document.getElementById('reply-quote-preview');
+    const fromInput = document.getElementById('reply-from');
     const messageInput = document.getElementById('reply-message');
 
     replyBtn?.addEventListener('click', () => openReplyComposer(false));
     replyAllBtn?.addEventListener('click', () => openReplyComposer(true));
     cancelBtn?.addEventListener('click', resetReplyBox);
+    fromInput?.addEventListener('input', () => updateAliasBadge(fromInput.value));
 
     ccToggle?.addEventListener('click', () => {
         ccRow.style.display = 'flex';
@@ -246,6 +346,7 @@ export function initReplyFeature() {
         const btnLoader = sendBtn.querySelector('.btn-loader');
         const resultDiv = document.getElementById('reply-result');
 
+        const fromEmail = document.getElementById('reply-from').value.trim();
         const to = document.getElementById('reply-to').value.trim();
         const cc = document.getElementById('reply-cc').value.trim();
         const subject = document.getElementById('reply-subject').value.trim();
@@ -274,7 +375,7 @@ export function initReplyFeature() {
                 headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({
                     fromName: senderName || undefined,
-                    fromEmail: senderEmail || undefined,
+                    fromEmail: fromEmail || senderEmail || undefined,
                     to,
                     cc: cc || undefined,
                     subject,

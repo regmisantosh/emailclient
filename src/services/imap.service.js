@@ -28,7 +28,32 @@ function findSpamBox(boxes, prefix = '') {
   return fallback;
 }
 
+function extractHeaderStrings(headers, headerNames) {
+  if (!headers || typeof headers.get !== 'function') return [];
+  const values = [];
+  for (const name of headerNames) {
+    const raw = headers.get(name);
+    if (!raw) continue;
+    const list = Array.isArray(raw) ? raw : [raw];
+    for (const item of list) {
+      if (typeof item === 'string' && item.trim()) {
+        values.push(item.trim());
+      } else if (item && typeof item.text === 'string' && item.text.trim()) {
+        values.push(item.text.trim());
+      }
+    }
+  }
+  return values;
+}
+
 function mapParsedEmail(parsed, seqno) {
+  const deliveredTo = extractHeaderStrings(parsed.headers, [
+    'x-original-to',
+    'envelope-to',
+    'delivered-to',
+    'x-forwarded-to'
+  ]);
+
   return {
     seqNo: seqno,
     from: parsed.from?.text || 'Unknown',
@@ -36,6 +61,7 @@ function mapParsedEmail(parsed, seqno) {
     cc: parsed.cc?.text || '',
     bcc: parsed.bcc?.text || '',
     replyTo: parsed.replyTo?.text || '',
+    deliveredTo,
     subject: parsed.subject || '(No subject)',
     date: parsed.date || null,
     text: parsed.text || '',

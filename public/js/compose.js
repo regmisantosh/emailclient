@@ -1,9 +1,12 @@
 import { lockPinGate } from './auth.js';
 
-let cachedSenderDefaults = { senderName: '', senderEmail: '', supportsCategories: true };
+let cachedSenderDefaults = { senderName: '', senderEmail: '', senderAliases: [], supportsCategories: true };
 
 export function getSenderDefaults() {
-    return { ...cachedSenderDefaults };
+    return {
+        ...cachedSenderDefaults,
+        senderAliases: [...cachedSenderDefaults.senderAliases]
+    };
 }
 
 export function applySenderDefaults() {
@@ -29,6 +32,7 @@ export async function loadSenderDefaults() {
         cachedSenderDefaults = {
             senderName: data.senderName || '',
             senderEmail: data.senderEmail || '',
+            senderAliases: Array.isArray(data.senderAliases) ? data.senderAliases : [],
             supportsCategories: data.supportsCategories !== false
         };
 

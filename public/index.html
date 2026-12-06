@@ -194,6 +194,13 @@
                         </div>
 
                         <div class="reply-field">
+                            <label for="reply-from">From:</label>
+                            <input type="email" id="reply-from" list="reply-from-options" required placeholder="you@example.com">
+                            <datalist id="reply-from-options"></datalist>
+                            <span id="reply-alias-badge" class="reply-alias-badge" style="display: none;">Alias</span>
+                        </div>
+
+                        <div class="reply-field">
                             <label for="reply-to">To:</label>
                             <input type="text" id="reply-to" required placeholder="recipient@example.com">
                         </div>

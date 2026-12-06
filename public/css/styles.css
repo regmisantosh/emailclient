@@ -774,6 +774,17 @@ header h1 {
     box-shadow: 0 0 0 2px rgba(31, 79, 89, 0.15);
 }
 
+.reply-alias-badge {
+    padding: 3px 8px;
+    border-radius: 999px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    background: #e0f2f1;
+    color: #1f4f59;
+    border: 1px solid #1f4f59;
+    white-space: nowrap;
+}
+
 .reply-editor {
     margin-top: 12px;
 }

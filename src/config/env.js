@@ -16,7 +16,11 @@ module.exports = {
 
   sender: {
     name: process.env.SENDER_NAME || 'MyOwnMail User',
-    email: process.env.SMTP_FROM || process.env.SMTP_USER
+    email: process.env.SMTP_FROM || process.env.SMTP_USER,
+    aliases: String(process.env.SENDER_ALIASES || '')
+      .split(',')
+      .map(a => a.trim())
+      .filter(Boolean)
   },
 
   smtp: {
