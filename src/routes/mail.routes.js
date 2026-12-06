@@ -20,9 +20,24 @@ router.get('/sender-defaults', (req, res) => {
 
 router.post('/send', async (req, res) => {
   try {
-    const { fromName, fromEmail, to, subject, message, isHtml } = req.body;
+    const {
+      fromName,
+      fromEmail,
+      to,
+      cc,
+      subject,
+      message,
+      isHtml,
+      text,
+      html,
+      inReplyTo,
+      references
+    } = req.body;
 
-    if (!to || !subject || !message) {
+    const resolvedText = text !== undefined ? text : (isHtml ? undefined : message);
+    const resolvedHtml = html !== undefined ? html : (isHtml ? message : undefined);
+
+    if (!to || !subject || (!resolvedText && !resolvedHtml)) {
       return res.status(400).json({
         success: false,
         error: 'Missing required fields: to, subject, message'
@@ -33,9 +48,12 @@ router.post('/send', async (req, res) => {
       from: fromName,
       fromEmail,
       to,
+      cc,
       subject,
-      text: isHtml ? undefined : message,
-      html: isHtml ? message : undefined
+      text: resolvedText,
+      html: resolvedHtml,
+      inReplyTo,
+      references
     });
 
     res.json({
@@ -45,7 +63,7 @@ router.post('/send', async (req, res) => {
     });
   } catch (error) {
     console.error('Error sending email:', error);
-    const status = /Invalid (recipient|sender)/i.test(error.message) ? 400 : 500;
+    const status = /Invalid (recipient|sender|CC)/i.test(error.message) ? 400 : 500;
     res.status(status).json({
       success: false,
       error: error.message

@@ -2,6 +2,10 @@ import { lockPinGate } from './auth.js';
 
 let cachedSenderDefaults = { senderName: '', senderEmail: '', supportsCategories: true };
 
+export function getSenderDefaults() {
+    return { ...cachedSenderDefaults };
+}
+
 export function applySenderDefaults() {
     const fromNameField = document.getElementById('fromName');
     const fromEmailField = document.getElementById('fromEmail');

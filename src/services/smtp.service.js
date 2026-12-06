@@ -15,9 +15,17 @@ function isValidEmailList(value) {
   return addresses.length > 0 && addresses.every(addr => EMAIL_REGEX.test(addr));
 }
 
+function sanitizeMessageIds(refs) {
+  const list = Array.isArray(refs) ? refs : String(refs || '').split(/\s+/);
+  const cleaned = list
+    .map(id => sanitizeHeaderValue(id))
+    .filter(Boolean);
+  return Array.from(new Set(cleaned));
+}
+
 /**
  * Send an email using nodemailer
- * @param {Object} mailOptions - Email options (to, subject, text, html, from, fromEmail)
+ * @param {Object} mailOptions - Email options (to, cc, subject, text, html, from, fromEmail, inReplyTo, references)
  * @returns {Promise<Object>} - Nodemailer send info
  */
 async function sendMail(mailOptions) {
@@ -30,8 +38,35 @@ async function sendMail(mailOptions) {
     }
     options.to = to;
 
+    if (options.cc !== undefined && String(options.cc).trim() !== '') {
+      const cc = sanitizeHeaderValue(options.cc);
+      if (!isValidEmailList(cc)) {
+        throw new Error('Invalid CC email address');
+      }
+      options.cc = cc;
+    } else {
+      delete options.cc;
+    }
+
     if (options.subject !== undefined) {
       options.subject = sanitizeHeaderValue(options.subject);
+    }
+
+    if (options.inReplyTo) {
+      options.inReplyTo = sanitizeHeaderValue(options.inReplyTo);
+    } else {
+      delete options.inReplyTo;
+    }
+
+    if (options.references) {
+      const refs = sanitizeMessageIds(options.references);
+      if (refs.length > 0) {
+        options.references = refs;
+      } else {
+        delete options.references;
+      }
+    } else {
+      delete options.references;
     }
 
     const fromEmail = sanitizeHeaderValue(options.fromEmail || config.sender.email);

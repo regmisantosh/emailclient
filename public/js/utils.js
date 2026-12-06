@@ -9,6 +9,20 @@ export function escapeHtml(text) {
     return String(text ?? '').replace(/[&<>"']/g, m => map[m]);
 }
 
+export function extractEmailAddresses(headerText) {
+    const matches = String(headerText || '').match(/[^\s<>,;"'()]+@[^\s<>,;"'()]+\.[^\s<>,;"'()]+/g) || [];
+    const seen = new Set();
+    const result = [];
+    for (const addr of matches) {
+        const key = addr.toLowerCase();
+        if (!seen.has(key)) {
+            seen.add(key);
+            result.push(addr);
+        }
+    }
+    return result;
+}
+
 export function formatBytes(bytes) {
     if (!bytes) return '0 Bytes';
     const k = 1024;

@@ -179,6 +179,59 @@
                     <div id="modal-text-content" class="modal-email-content" style="display: none;">
                         <pre id="modal-text"></pre>
                     </div>
+
+                    <!-- Gmail-style Reply Actions -->
+                    <div class="modal-actions" id="modal-actions">
+                        <button type="button" id="reply-btn" class="btn btn-secondary">↩️ Reply</button>
+                        <button type="button" id="reply-all-btn" class="btn btn-secondary" style="display: none;">↩️ Reply All</button>
+                    </div>
+
+                    <!-- Inline Reply Composer -->
+                    <form id="reply-box" class="reply-box" style="display: none;">
+                        <div class="reply-box-header">
+                            <span id="reply-box-title">↩️ Reply</span>
+                            <button type="button" id="reply-cc-toggle" class="reply-link-btn">+ Cc</button>
+                        </div>
+
+                        <div class="reply-field">
+                            <label for="reply-to">To:</label>
+                            <input type="text" id="reply-to" required placeholder="recipient@example.com">
+                        </div>
+
+                        <div class="reply-field" id="reply-cc-row" style="display: none;">
+                            <label for="reply-cc">Cc:</label>
+                            <input type="text" id="reply-cc" placeholder="cc@example.com">
+                        </div>
+
+                        <div class="reply-field">
+                            <label for="reply-subject">Subject:</label>
+                            <input type="text" id="reply-subject" required>
+                        </div>
+
+                        <div class="reply-editor">
+                            <textarea id="reply-message" rows="6" placeholder="Write your reply... (Ctrl+Enter to send)" required></textarea>
+                        </div>
+
+                        <div class="reply-quote-controls">
+                            <button type="button" id="reply-quote-toggle" class="reply-trim-btn" title="Show/hide trimmed content">•••</button>
+                            <label class="reply-quote-checkbox">
+                                <input type="checkbox" id="reply-include-quote" checked>
+                                Include quoted message
+                            </label>
+                        </div>
+
+                        <pre id="reply-quote-preview" class="reply-quote-preview" style="display: none;"></pre>
+
+                        <div class="reply-footer">
+                            <button type="submit" id="reply-send-btn" class="btn btn-primary reply-send-btn">
+                                <span class="btn-text">Send Reply</span>
+                                <span class="btn-loader" style="display: none;">Sending...</span>
+                            </button>
+                            <button type="button" id="reply-cancel-btn" class="btn btn-ghost">Discard</button>
+                        </div>
+
+                        <div id="reply-result" class="result" style="display: none;"></div>
+                    </form>
                 </div>
             </div>
         </div>

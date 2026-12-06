@@ -2,6 +2,7 @@ import { initPinGate } from './auth.js';
 import { initComposeForm, loadSenderDefaults } from './compose.js';
 import { initInbox } from './inbox.js';
 import { initEmailModal } from './modal.js';
+import { initReplyFeature } from './reply.js';
 
 function showTab(tabName, triggerBtn) {
     document.querySelectorAll('.tab-content').forEach(tab => {
@@ -42,6 +43,7 @@ window.addEventListener('DOMContentLoaded', () => {
     initComposeForm();
     initInbox();
     initEmailModal();
+    initReplyFeature();
     initPinGate(loadSenderDefaults);
 
     console.log('📧 MyOwnMail Web Interface loaded!');

@@ -42,7 +42,9 @@ function mapParsedEmail(parsed, seqno) {
     html: parsed.html || '',
     messageId: parsed.messageId || '',
     inReplyTo: parsed.inReplyTo || '',
-    references: parsed.references || [],
+    references: Array.isArray(parsed.references)
+      ? parsed.references
+      : (parsed.references ? [parsed.references] : []),
     attachments: parsed.attachments?.map(att => ({
       filename: att.filename,
       contentType: att.contentType,

@@ -1,3 +1,4 @@
+import { prepareReplyForEmail, resetReplyBox } from './reply.js';
 import { escapeHtml, formatBytes } from './utils.js';
 
 function sanitizeEmailHtml(rawHtml) {
@@ -135,6 +136,7 @@ export function openEmailModal(email) {
     iframe.srcdoc = buildIframeDocument(htmlContent);
 
     switchModalTab('html');
+    prepareReplyForEmail(email);
     modal.style.display = 'block';
     document.body.style.overflow = 'hidden';
 }
@@ -144,6 +146,7 @@ export function closeEmailModal() {
     if (!modal || modal.style.display === 'none') {
         return;
     }
+    resetReplyBox();
     modal.style.display = 'none';
     document.body.style.overflow = '';
 }
