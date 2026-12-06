@@ -26,6 +26,7 @@ router.post('/send', async (req, res) => {
       fromEmail,
       to,
       cc,
+      bcc,
       subject,
       message,
       isHtml,
@@ -51,6 +52,7 @@ router.post('/send', async (req, res) => {
       fromEmail,
       to,
       cc,
+      bcc,
       subject,
       text: resolvedText,
       html: resolvedHtml,
@@ -66,7 +68,7 @@ router.post('/send', async (req, res) => {
     });
   } catch (error) {
     console.error('Error sending email:', error);
-    const status = /Invalid (recipient|sender|CC|attachments)|Attachment|Total attachment/i.test(error.message) ? 400 : 500;
+    const status = /Invalid (recipient|sender|CC|BCC|attachments)|Attachment|Total attachment/i.test(error.message) ? 400 : 500;
     res.status(status).json({
       success: false,
       error: error.message

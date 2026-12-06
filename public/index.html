@@ -521,6 +521,16 @@
                     <div class="field-line">
                         <label for="to">To</label>
                         <input type="text" id="to" name="to" placeholder="recipient@example.com" required>
+                        <button type="button" id="compose-cc-toggle" class="text-btn">Cc</button>
+                        <button type="button" id="compose-bcc-toggle" class="text-btn">Bcc</button>
+                    </div>
+                    <div class="field-line" id="compose-cc-row" style="display: none;">
+                        <label for="cc">Cc</label>
+                        <input type="text" id="cc" name="cc" placeholder="cc@example.com (comma-separated)">
+                    </div>
+                    <div class="field-line" id="compose-bcc-row" style="display: none;">
+                        <label for="bcc">Bcc</label>
+                        <input type="text" id="bcc" name="bcc" placeholder="bcc@example.com (comma-separated)">
                     </div>
                     <div class="field-line">
                         <label for="subject">Subject</label>

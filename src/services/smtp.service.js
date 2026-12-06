@@ -91,6 +91,16 @@ async function sendMail(mailOptions) {
       delete options.cc;
     }
 
+    if (options.bcc !== undefined && String(options.bcc).trim() !== '') {
+      const bcc = sanitizeHeaderValue(options.bcc);
+      if (!isValidEmailList(bcc)) {
+        throw new Error('Invalid BCC email address');
+      }
+      options.bcc = bcc;
+    } else {
+      delete options.bcc;
+    }
+
     if (options.subject !== undefined) {
       options.subject = sanitizeHeaderValue(options.subject);
     }

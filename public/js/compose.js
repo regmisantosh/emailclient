@@ -98,16 +98,45 @@ export function isComposeOpen() {
     return Boolean(modal && modal.style.display !== 'none');
 }
 
+function resetComposeCcBcc() {
+    const ccRow = document.getElementById('compose-cc-row');
+    const bccRow = document.getElementById('compose-bcc-row');
+    const ccToggle = document.getElementById('compose-cc-toggle');
+    const bccToggle = document.getElementById('compose-bcc-toggle');
+
+    if (ccRow) ccRow.style.display = 'none';
+    if (bccRow) bccRow.style.display = 'none';
+    if (ccToggle) ccToggle.style.display = 'inline-block';
+    if (bccToggle) bccToggle.style.display = 'inline-block';
+}
+
 export function initComposeForm() {
     const form = document.getElementById('send-form');
     const modal = document.getElementById('compose-modal');
+    const ccRow = document.getElementById('compose-cc-row');
+    const bccRow = document.getElementById('compose-bcc-row');
+    const ccToggle = document.getElementById('compose-cc-toggle');
+    const bccToggle = document.getElementById('compose-bcc-toggle');
 
     document.getElementById('open-compose-btn')?.addEventListener('click', openComposeModal);
     document.getElementById('compose-close-btn')?.addEventListener('click', closeComposeModal);
     document.getElementById('compose-discard-btn')?.addEventListener('click', () => {
         form?.reset();
+        resetComposeCcBcc();
         applySenderDefaults();
         closeComposeModal();
+    });
+
+    ccToggle?.addEventListener('click', () => {
+        if (ccRow) ccRow.style.display = 'flex';
+        ccToggle.style.display = 'none';
+        document.getElementById('cc')?.focus();
+    });
+
+    bccToggle?.addEventListener('click', () => {
+        if (bccRow) bccRow.style.display = 'flex';
+        bccToggle.style.display = 'none';
+        document.getElementById('bcc')?.focus();
     });
 
     modal?.addEventListener('click', (e) => {
@@ -132,10 +161,14 @@ export function initComposeForm() {
         resultDiv.style.display = 'none';
 
         try {
+            const cc = document.getElementById('cc')?.value.trim() || '';
+            const bcc = document.getElementById('bcc')?.value.trim() || '';
             const formData = {
                 fromName: document.getElementById('fromName').value,
                 fromEmail: document.getElementById('fromEmail').value,
                 to: document.getElementById('to').value,
+                cc: cc || undefined,
+                bcc: bcc || undefined,
                 subject: document.getElementById('subject').value,
                 message: document.getElementById('message').value,
                 isHtml: document.getElementById('isHtml').checked
@@ -156,6 +189,7 @@ export function initComposeForm() {
 
             if (result.success) {
                 form.reset();
+                resetComposeCcBcc();
                 applySenderDefaults();
                 closeComposeModal();
                 showToast('Message sent');
