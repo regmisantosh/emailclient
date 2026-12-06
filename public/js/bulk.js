@@ -12,6 +12,59 @@ let previewIndex = 0;
 let lastFocusedInput = null;
 let isSending = false;
 let stopRequested = false;
+let syncingFromVisualPreview = false;
+
+function stripScriptsForEditor(html) {
+    return String(html || '').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+}
+
+function renderEditableHtmlTemplate(template, recipient) {
+    const vars = {
+        name: recipient.name || '',
+        email: recipient.email || '',
+        custom: recipient.custom || '',
+        ...recipient.extraVars
+    };
+    const lookup = {};
+    for (const [k, v] of Object.entries(vars)) {
+        lookup[k.toLowerCase()] = String(v ?? '');
+    }
+
+    return stripScriptsForEditor(template).replace(/\{\{\s*([a-zA-Z0-9_-]+)\s*\}\}/g, (match, key) => {
+        const lower = key.toLowerCase();
+        if (!(lower in lookup)) return match;
+        const displayVal = lookup[lower] || `{{${key}}}`;
+        const token = `{{${key}}}`;
+        return `<span class="tpl-var" data-var="${escapeHtml(token)}" contenteditable="false" title="Variable ${escapeHtml(token)}">${escapeHtml(displayVal)}</span>`;
+    });
+}
+
+function serializeEditableBodyToTemplate(bodyEl) {
+    const clone = bodyEl.cloneNode(true);
+    clone.querySelectorAll('.tpl-var[data-var]').forEach(span => {
+        const token = span.getAttribute('data-var') || '';
+        span.replaceWith(document.createTextNode(token));
+    });
+    return clone.innerHTML;
+}
+
+function applyWysiwygCommand(frame, cmd) {
+    const doc = frame?.contentDocument;
+    if (!doc) return;
+    frame.contentWindow?.focus();
+    doc.body?.focus();
+
+    if (cmd === 'createLink') {
+        const url = window.prompt('Enter URL (https://...):', 'https://');
+        if (!url || !/^https?:\/\/|^mailto:/i.test(url.trim())) return;
+        doc.execCommand('createLink', false, url.trim());
+    } else if (cmd === 'heading') {
+        doc.execCommand('formatBlock', false, 'h2');
+    } else {
+        doc.execCommand(cmd, false, null);
+    }
+    doc.body?.dispatchEvent(new Event('input', { bubbles: true }));
+}
 
 function createRecipient(data = {}) {
     return {
@@ -337,6 +390,10 @@ function renderPreview() {
     const fromName = document.getElementById('bulk-from-name')?.value || getSenderDefaults().senderName;
     const fromEmail = document.getElementById('bulk-from-email')?.value || getSenderDefaults().senderEmail;
     const { subject, body, isHtml, allFiles } = getEffectiveEmailForRecipient(recipient);
+    const hasCustomOverride = Boolean(recipient.customMessage.trim());
+    const activeRawTemplate = hasCustomOverride
+        ? recipient.customMessage
+        : (document.getElementById('bulk-message')?.value || '');
 
     counterEl.textContent = `${previewIndex + 1} / ${recipients.length}`;
     if (prevBtn) prevBtn.disabled = previewIndex <= 0;
@@ -345,6 +402,21 @@ function renderPreview() {
     const attachmentsHtml = allFiles.length > 0
         ? `<div class="asset-chips">${allFiles.map(f => `<span class="asset-chip"><span class="asset-chip-name">${escapeHtml(f.name)} (${formatBytes(f.size)})</span></span>`).join('')}</div>`
         : '<span style="color: var(--text-muted);">None</span>';
+
+    const visualToolbarHtml = isHtml ? `
+        <div class="wysiwyg-bar" id="bulk-wysiwyg-bar">
+            <div class="wysiwyg-toolbar">
+                <button type="button" class="fmt-btn" data-bulk-cmd="bold" title="Bold"><strong>B</strong></button>
+                <button type="button" class="fmt-btn" data-bulk-cmd="italic" title="Italic"><em>I</em></button>
+                <button type="button" class="fmt-btn" data-bulk-cmd="underline" title="Underline"><u>U</u></button>
+                <button type="button" class="fmt-btn" data-bulk-cmd="heading" title="Heading">H2</button>
+                <button type="button" class="fmt-btn" data-bulk-cmd="insertUnorderedList" title="Bullet list">List</button>
+                <button type="button" class="fmt-btn" data-bulk-cmd="createLink" title="Insert link">Link</button>
+                <button type="button" class="fmt-btn" data-bulk-cmd="removeFormat" title="Clear formatting">Clear</button>
+            </div>
+            <span class="wysiwyg-hint">Click preview to edit visually · variables stay intact</span>
+        </div>
+    ` : '';
 
     bodyEl.innerHTML = `
         <div class="preview-email-card">
@@ -363,8 +435,9 @@ function renderPreview() {
                 </div>
             </div>
             <div class="preview-subject">${escapeHtml(subject || '(No subject)')}</div>
+            ${visualToolbarHtml}
             ${isHtml
-                ? '<iframe id="bulk-preview-iframe" class="preview-html-frame" sandbox="allow-popups" frameborder="0" title="HTML preview"></iframe>'
+                ? '<iframe id="bulk-preview-iframe" class="preview-html-frame" sandbox="allow-same-origin allow-popups" frameborder="0" title="Editable HTML preview"></iframe>'
                 : `<div class="preview-message-box">${escapeHtml(body || '(Empty message)')}</div>`
             }
         </div>
@@ -372,8 +445,60 @@ function renderPreview() {
 
     if (isHtml) {
         const frame = document.getElementById('bulk-preview-iframe');
+        const toolbar = document.getElementById('bulk-wysiwyg-bar');
+
+        toolbar?.addEventListener('click', (e) => {
+            const btn = e.target.closest('[data-bulk-cmd]');
+            if (!btn) return;
+            applyWysiwygCommand(frame, btn.getAttribute('data-bulk-cmd'));
+        });
+
         if (frame) {
-            frame.srcdoc = `<!DOCTYPE html><html><head><style>body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;padding:18px;margin:0;font-size:14px;line-height:1.65;color:#18181b;}</style></head><body>${body}</body></html>`;
+            const editableBody = renderEditableHtmlTemplate(activeRawTemplate, recipient);
+            frame.srcdoc = `<!DOCTYPE html><html><head><style>
+                body {
+                    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+                    padding: 18px;
+                    margin: 0;
+                    font-size: 14px;
+                    line-height: 1.65;
+                    color: #18181b;
+                    min-height: 300px;
+                    outline: none;
+                }
+                .tpl-var {
+                    display: inline-block;
+                    padding: 0 5px;
+                    border-radius: 4px;
+                    background: #eff6ff;
+                    color: #1d4ed8;
+                    border: 1px solid #bfdbfe;
+                    font-weight: 500;
+                    user-select: all;
+                }
+                a { color: #2563eb; }
+            </style></head><body>${editableBody}</body></html>`;
+
+            frame.onload = () => {
+                const doc = frame.contentDocument;
+                if (!doc || !doc.body) return;
+                doc.body.contentEditable = 'true';
+                doc.body.spellcheck = true;
+
+                doc.body.addEventListener('input', () => {
+                    syncingFromVisualPreview = true;
+                    const updatedTemplate = serializeEditableBodyToTemplate(doc.body);
+                    if (hasCustomOverride) {
+                        recipient.customMessage = updatedTemplate;
+                        const rowOverride = document.querySelector(`textarea[data-field="customMessage"][data-row-id="${recipient.id}"]`);
+                        if (rowOverride) rowOverride.value = updatedTemplate;
+                    } else {
+                        const msgInput = document.getElementById('bulk-message');
+                        if (msgInput) msgInput.value = updatedTemplate;
+                    }
+                    syncingFromVisualPreview = false;
+                });
+            };
         }
     }
 }
@@ -691,8 +816,12 @@ export function initBulkMail() {
 
     subjectInput?.addEventListener('focus', () => { lastFocusedInput = subjectInput; });
     messageInput?.addEventListener('focus', () => { lastFocusedInput = messageInput; });
-    subjectInput?.addEventListener('input', renderPreview);
-    messageInput?.addEventListener('input', renderPreview);
+    subjectInput?.addEventListener('input', () => {
+        if (!syncingFromVisualPreview) renderPreview();
+    });
+    messageInput?.addEventListener('input', () => {
+        if (!syncingFromVisualPreview) renderPreview();
+    });
     isHtmlCheckbox?.addEventListener('change', () => {
         messageInput?.classList.toggle('html-mode', isHtmlCheckbox.checked);
         renderPreview();

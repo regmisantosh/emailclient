@@ -1233,6 +1233,75 @@ kbd {
     background: #ffffff;
 }
 
+/* Visual HTML Editor Toolbar */
+.wysiwyg-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 14px;
+    background: var(--bg-sidebar);
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    margin-top: 10px;
+    flex-shrink: 0;
+    flex-wrap: wrap;
+}
+
+.wysiwyg-toolbar {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    flex-wrap: wrap;
+}
+
+.fmt-btn {
+    min-width: 28px;
+    height: 26px;
+    padding: 0 8px;
+    border: 1px solid var(--border);
+    border-radius: 5px;
+    background: var(--bg-app);
+    color: var(--text-primary);
+    font-size: 12px;
+    cursor: pointer;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.fmt-btn:hover {
+    background: var(--bg-hover);
+    border-color: var(--border-strong);
+}
+
+.wysiwyg-hint {
+    font-size: 11.5px;
+    color: var(--text-muted);
+}
+
+.compose-html-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 16px;
+    background: var(--bg-sidebar);
+    border-bottom: 1px solid var(--border);
+    flex-wrap: wrap;
+}
+
+.compose-mode-switch {
+    margin-left: 0;
+}
+
+.compose-visual-frame {
+    width: 100%;
+    min-height: 240px;
+    height: 280px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: #ffffff;
+}
+
 @media (max-width: 1024px) {
     .bulk-split-pane {
         grid-template-columns: 1fr;
@@ -1956,6 +2025,12 @@ kbd {
     resize: vertical;
     font-size: 14px;
     line-height: 1.6;
+    background: transparent;
+}
+
+.compose-body textarea.html-mode {
+    font-family: var(--font-mono);
+    font-size: 13px;
 }
 
 .compose-footer {

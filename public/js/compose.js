@@ -2,6 +2,83 @@ import { lockPinGate } from './auth.js';
 import { escapeHtml, showToast } from './utils.js';
 
 let cachedSenderDefaults = { senderName: '', senderEmail: '', senderAliases: [], supportsCategories: true };
+let composeHtmlMode = 'code'; // 'code' | 'visual'
+
+function stripScripts(html) {
+    return String(html || '').replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi, '');
+}
+
+function loadComposeVisualFrame() {
+    const iframe = document.getElementById('compose-html-iframe');
+    const textarea = document.getElementById('message');
+    if (!iframe || !textarea) return;
+
+    const cleanHtml = stripScripts(textarea.value);
+    iframe.srcdoc = `<!DOCTYPE html><html><head><style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+            padding: 14px;
+            margin: 0;
+            font-size: 14px;
+            line-height: 1.6;
+            color: #18181b;
+            min-height: 220px;
+            outline: none;
+        }
+        a { color: #2563eb; }
+    </style></head><body>${cleanHtml}</body></html>`;
+
+    iframe.onload = () => {
+        const doc = iframe.contentDocument;
+        if (!doc || !doc.body) return;
+        doc.body.contentEditable = 'true';
+        doc.body.spellcheck = true;
+        doc.body.addEventListener('input', () => {
+            textarea.value = doc.body.innerHTML;
+        });
+    };
+}
+
+function setComposeHtmlMode(mode) {
+    composeHtmlMode = mode === 'visual' ? 'visual' : 'code';
+    const textarea = document.getElementById('message');
+    const iframe = document.getElementById('compose-html-iframe');
+    const toolbar = document.getElementById('compose-wysiwyg-toolbar');
+
+    document.querySelectorAll('.compose-mode-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-compose-mode') === composeHtmlMode);
+    });
+
+    if (composeHtmlMode === 'visual') {
+        if (textarea) {
+            textarea.required = false;
+            textarea.style.display = 'none';
+        }
+        if (iframe) iframe.style.display = 'block';
+        if (toolbar) toolbar.style.display = 'inline-flex';
+        loadComposeVisualFrame();
+    } else {
+        if (iframe) iframe.style.display = 'none';
+        if (toolbar) toolbar.style.display = 'none';
+        if (textarea) {
+            textarea.required = true;
+            textarea.style.display = 'block';
+        }
+    }
+}
+
+function syncComposeHtmlUi() {
+    const isHtml = Boolean(document.getElementById('isHtml')?.checked);
+    const bar = document.getElementById('compose-html-bar');
+    const textarea = document.getElementById('message');
+
+    textarea?.classList.toggle('html-mode', isHtml);
+    if (bar) bar.style.display = isHtml ? 'flex' : 'none';
+
+    if (!isHtml) {
+        setComposeHtmlMode('code');
+    }
+}
 
 export function getSenderDefaults() {
     return {
@@ -123,8 +200,37 @@ export function initComposeForm() {
     document.getElementById('compose-discard-btn')?.addEventListener('click', () => {
         form?.reset();
         resetComposeCcBcc();
+        syncComposeHtmlUi();
         applySenderDefaults();
         closeComposeModal();
+    });
+
+    document.getElementById('isHtml')?.addEventListener('change', syncComposeHtmlUi);
+
+    document.querySelectorAll('.compose-mode-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+            setComposeHtmlMode(btn.getAttribute('data-compose-mode'));
+        });
+    });
+
+    document.getElementById('compose-wysiwyg-toolbar')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-cmd]');
+        if (!btn) return;
+        const iframe = document.getElementById('compose-html-iframe');
+        const doc = iframe?.contentDocument;
+        if (!doc) return;
+        iframe.contentWindow?.focus();
+        doc.body?.focus();
+
+        const cmd = btn.getAttribute('data-cmd');
+        if (cmd === 'createLink') {
+            const url = window.prompt('Enter URL (https://...):', 'https://');
+            if (!url || !/^https?:\/\/|^mailto:/i.test(url.trim())) return;
+            doc.execCommand('createLink', false, url.trim());
+        } else {
+            doc.execCommand(cmd, false, null);
+        }
+        doc.body?.dispatchEvent(new Event('input', { bubbles: true }));
     });
 
     ccToggle?.addEventListener('click', () => {
@@ -154,6 +260,14 @@ export function initComposeForm() {
         const btnText = submitBtn.querySelector('.btn-text');
         const btnLoader = submitBtn.querySelector('.btn-loader');
         const resultDiv = document.getElementById('send-result');
+
+        const messageValue = document.getElementById('message').value;
+        if (!messageValue.trim()) {
+            resultDiv.className = 'inline-alert error';
+            resultDiv.textContent = 'Please write a message before sending.';
+            resultDiv.style.display = 'block';
+            return;
+        }
 
         submitBtn.disabled = true;
         btnText.style.display = 'none';
@@ -190,6 +304,7 @@ export function initComposeForm() {
             if (result.success) {
                 form.reset();
                 resetComposeCcBcc();
+                syncComposeHtmlUi();
                 applySenderDefaults();
                 closeComposeModal();
                 showToast('Message sent');
