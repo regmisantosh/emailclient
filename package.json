@@ -2,13 +2,13 @@
   "name": "myownmail",
   "version": "1.0.0",
   "description": "A Node.js application to send and receive emails using nodemailer and IMAP",
-  "main": "index.js",
+  "main": "src/server.js",
   "scripts": {
-    "start": "node server.js",
-    "dev": "node server.js",
-    "cli": "node index.js",
-    "send": "node sendMail.js",
-    "receive": "node receiveMail.js"
+    "start": "node src/server.js",
+    "dev": "node src/server.js",
+    "cli": "node src/cli.js",
+    "send": "node src/services/smtp.service.js",
+    "receive": "node src/services/imap.service.js"
   },
   "keywords": [
     "email",

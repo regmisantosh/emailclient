@@ -15,19 +15,33 @@ A Node.js application for sending and receiving emails using **nodemailer** and 
 
 ```
 MyOwnMail/
-├── package.json         # Project dependencies
-├── .env.example        # Environment variables template
-├── .env                # Your credentials (create from .env.example)
-├── config.js           # Email configuration loader
-├── sendMail.js         # Module for sending emails
-├── receiveMail.js      # Module for receiving emails
-├── index.js            # CLI application
-├── server.js           # Web server (Express.js)
-├── public/             # Web interface files
-│   ├── index.html      # Main HTML page
-│   ├── styles.css      # Stylesheet
-│   └── app.js          # Frontend JavaScript
-└── README.md           # This file
+├── package.json
+├── .env.example
+├── .env                       # Local credentials (gitignored)
+├── src/
+│   ├── server.js              # Express web server entrypoint
+│   ├── cli.js                 # CLI entrypoint
+│   ├── config/
+│   │   └── env.js             # Environment loader & defaults
+│   ├── middleware/
+│   │   └── auth.js            # PIN verification, rate limiting & session auth
+│   ├── routes/
+│   │   ├── auth.routes.js     # Auth endpoints (/api/auth-status, /api/pin-verify)
+│   │   └── mail.routes.js     # Mail endpoints (/api/sender-defaults, /api/send, /api/receive)
+│   └── services/
+│       ├── smtp.service.js    # SMTP email sending (nodemailer)
+│       └── imap.service.js    # IMAP email receiving & spam lookup (imap + mailparser)
+└── public/
+    ├── index.html             # Web UI layout
+    ├── css/
+    │   └── styles.css         # Stylesheet
+    └── js/
+        ├── main.js            # App bootstrap, tabs & shortcuts
+        ├── auth.js            # PIN gate UI & session handling
+        ├── compose.js         # Send form & sender defaults
+        ├── inbox.js           # Inbox/Spam listing, categories & pagination
+        ├── modal.js           # Email viewer modal & HTML sanitization
+        └── utils.js           # Shared formatting & escaping helpers
 ```
 
 ## Prerequisites
@@ -126,16 +140,14 @@ Then open your browser to: **http://localhost:3000**
 ```bash
 npm run send
 # or
-node sendMail.js
+node src/services/smtp.service.js
 ```
-
-Edit `sendMail.js` to customize the recipient and message.
 
 #### Option 2: Receive Emails Only
 ```bash
 npm run receive
 # or
-node receiveMail.js
+node src/services/imap.service.js
 ```
 
 This will fetch the latest 5 emails from your inbox.
@@ -143,16 +155,16 @@ This will fetch the latest 5 emails from your inbox.
 #### Option 3: Use CLI Application
 ```bash
 # Show menu
-node index.js
+npm run cli
 
 # Send a test email
-node index.js 1
+node src/cli.js 1
 
 # Receive emails
-node index.js 2
+node src/cli.js 2
 
 # Demo both features
-node index.js 3
+node src/cli.js 3
 ```
 
 ---
@@ -162,7 +174,7 @@ node index.js 3
 ### Sending an Email
 
 ```javascript
-const sendMail = require('./sendMail');
+const sendMail = require('./src/services/smtp.service');
 
 sendMail({
   to: 'recipient@example.com',
@@ -177,7 +189,7 @@ sendMail({
 ### Receiving Emails
 
 ```javascript
-const receiveMail = require('./receiveMail');
+const receiveMail = require('./src/services/imap.service');
 
 receiveMail({ 
   maxEmails: 10,      // Fetch up to 10 emails

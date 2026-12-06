@@ -4,7 +4,7 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>MyOwnMail - Email Client</title>
-    <link rel="stylesheet" href="styles.css">
+    <link rel="stylesheet" href="css/styles.css">
 </head>
 <body>
     <!-- Retro access gate -->
@@ -32,8 +32,8 @@
         </header>
 
         <nav class="tabs">
-            <button class="tab-btn active" data-tab="send" onclick="showTab('send', this)">✉️ Send Email</button>
-            <button class="tab-btn" data-tab="receive" onclick="showTab('receive', this)">📬 Inbox</button>
+            <button class="tab-btn active" data-tab="send">✉️ Send Email</button>
+            <button class="tab-btn" data-tab="receive">📬 Inbox</button>
         </nav>
 
         <!-- Send Email Tab -->
@@ -103,7 +103,7 @@
                             <option value="20">20 emails</option>
                             <option value="50">50 emails</option>
                         </select>
-                        <button onclick="fetchEmails()" class="btn btn-secondary">
+                        <button id="refresh-btn" class="btn btn-secondary">
                             <span id="fetch-text">🔄 Refresh</span>
                             <span id="fetch-loader" style="display: none;">Loading...</span>
                         </button>
@@ -111,9 +111,9 @@
                 </div>
 
                 <div id="pagination-top" class="pagination" style="display: none;">
-                    <button onclick="loadPage('prev')" id="prev-btn" class="btn btn-secondary">← Previous</button>
+                    <button data-page-dir="prev" id="prev-btn" class="btn btn-secondary">← Previous</button>
                     <span id="page-info">Page 1 of 1</span>
-                    <button onclick="loadPage('next')" id="next-btn" class="btn btn-secondary">Next →</button>
+                    <button data-page-dir="next" id="next-btn" class="btn btn-secondary">Next →</button>
                 </div>
 
                 <div id="email-list" class="email-list">
@@ -121,9 +121,9 @@
                 </div>
 
                 <div id="pagination-bottom" class="pagination" style="display: none;">
-                    <button onclick="loadPage('prev')" id="prev-btn-bottom" class="btn btn-secondary">← Previous</button>
+                    <button data-page-dir="prev" id="prev-btn-bottom" class="btn btn-secondary">← Previous</button>
                     <span id="page-info-bottom">Page 1 of 1</span>
-                    <button onclick="loadPage('next')" id="next-btn-bottom" class="btn btn-secondary">Next →</button>
+                    <button data-page-dir="next" id="next-btn-bottom" class="btn btn-secondary">Next →</button>
                 </div>
             </div>
         </div>
@@ -133,7 +133,7 @@
             <div class="modal-content">
                 <div class="modal-header">
                     <h2 id="modal-subject">Email Subject</h2>
-                    <button class="modal-close" onclick="closeEmailModal()">&times;</button>
+                    <button id="modal-close-btn" class="modal-close">&times;</button>
                 </div>
                 <div class="modal-body">
                     <div class="email-details">
@@ -168,8 +168,8 @@
                     </div>
                     
                     <div class="modal-tabs">
-                        <button class="modal-tab-btn active" onclick="switchModalTab('html')">📄 View Email</button>
-                        <button class="modal-tab-btn" onclick="switchModalTab('text')">📝 Plain Text</button>
+                        <button class="modal-tab-btn active" data-modal-tab="html">📄 View Email</button>
+                        <button class="modal-tab-btn" data-modal-tab="text">📝 Plain Text</button>
                     </div>
                     
                     <div id="modal-html-content" class="modal-email-content">
@@ -188,6 +188,6 @@
         </footer>
     </div>
 
-    <script src="app.js"></script>
+    <script type="module" src="js/main.js"></script>
 </body>
 </html>
