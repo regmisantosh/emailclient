@@ -1289,7 +1289,7 @@ kbd {
     flex-wrap: wrap;
 }
 
-.compose-mode-switch {
+.compose-html-bar .compose-mode-switch {
     margin-left: 0;
 }
 

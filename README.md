@@ -1,288 +1,181 @@
-# MyOwnMail 📧
+# MyOwnMail
 
-A Node.js application for sending and receiving emails using **nodemailer** and **IMAP**.
+A lightweight, self-hosted Node.js email client for sending, replying, receiving, and running personalized bulk mail merges over **SMTP** and **IMAP** — with zero frontend build step.
+
+## Screenshots
+
+### Inbox & Alias-Aware Inline Reply (Light Mode)
+![Inbox Light Mode with Alias Reply](docs/screenshots/inbox-light.png)
+
+### Split-Pane Reading View (Dark Mode)
+![Inbox Dark Mode](docs/screenshots/inbox-dark.png)
+
+### Compose with Cc, Bcc & Visual HTML Editor
+![Compose Modal with Visual HTML Preview](docs/screenshots/compose-modal.png)
+
+### Bulk Send — CSV Import & Auto-Matched Per-Recipient Assets
+![Bulk Send Recipients and Assets](docs/screenshots/bulk-recipients.png)
+
+### Bulk Send — 50/50 Template Editor & Editable Live HTML Preview
+![Bulk Send Template and Live Preview](docs/screenshots/bulk-template-preview.png)
+
+---
 
 ## Features
 
-- ✉️ **Send Emails**: Send emails with text and HTML content using nodemailer
-- 📬 **Receive Emails**: Fetch and read emails from your inbox using IMAP
-- 🔒 **Secure Credentials**: Environment variables via .env file
-- 🔧 **Easy Configuration**: Simple setup with .env.example template
-- 📎 **Attachment Support**: Handle email attachments
-- 🎯 **Modular Design**: Separate modules for sending and receiving emails
+* **Modern 3-Pane Desktop Interface**: Sidebar mailbox navigation, searchable/paginated message list, and a split reading pane with **Light / Dark mode** toggle (persisted in `localStorage` with OS preference sync).
+* **Gmail Categories & Spam Support**: Browse **Primary**, **Social**, **Promotions**, and **Spam** (auto-detected via IMAP `\Junk` special-use attribute in read-only mode).
+* **Gmail-Style Inline Reply & Reply All**: Preserves `In-Reply-To` and `References` headers for proper thread grouping, includes collapsible quoted history, and **automatically replies from the alias that received the message** (`X-Original-To`, `Delivered-To`, `To`, or `SENDER_ALIASES`).
+* **Single Compose with Cc, Bcc & Visual HTML Editing**: Supports comma-separated recipients, alias autocomplete, and switching between **Code** and **Visual preview** (with formatting toolbar) when sending HTML emails.
+* **Bulk Mail Merge (Bulk Send)**:
+  * Import CSV files (first row must include `name` and `email`; any additional columns such as `company` or `certificate_id` are auto-detected as `{{column}}` placeholders).
+  * Attach **different files per recipient** manually or via **Auto-match files** (matches filenames against recipient names/emails), plus optional shared attachments.
+  * Edit HTML messages directly inside the **Live preview** while keeping `{{variable}}` pills intact.
+  * Paced sequential sending with real-time per-row status, progress bar, **Stop**, and **Retry failed**.
+* **Security**: Server-enforced 6-digit PIN gate with `HttpOnly; SameSite=Strict` session cookies, timing-safe PIN comparison, rate limiting, TLS certificate verification with SNI, and sandboxed HTML email rendering.
+* **Keyboard Shortcuts**: `C` (Compose), `R` (Refresh), `J` / `K` (Next / Previous message), `Ctrl/Cmd + Enter` (Send reply), `Esc` (Close dialog).
+
+---
 
 ## Project Structure
 
-```
-MyOwnMail/
-├── package.json
+```text
+emailclient/
 ├── .env.example
-├── .env                       # Local credentials (gitignored)
+├── package.json
+├── docs/
+│   └── screenshots/           # Desktop UI screenshots (mock data)
 ├── src/
 │   ├── server.js              # Express web server entrypoint
-│   ├── cli.js                 # CLI entrypoint
+│   ├── cli.js                 # Terminal CLI entrypoint
 │   ├── config/
 │   │   └── env.js             # Environment loader & defaults
 │   ├── middleware/
 │   │   └── auth.js            # PIN verification, rate limiting & session auth
 │   ├── routes/
-│   │   ├── auth.routes.js     # Auth endpoints (/api/auth-status, /api/pin-verify)
-│   │   └── mail.routes.js     # Mail endpoints (/api/sender-defaults, /api/send, /api/receive)
+│   │   ├── auth.routes.js     # /api/auth-status, /api/pin-verify
+│   │   └── mail.routes.js     # /api/sender-defaults, /api/send, /api/receive
 │   └── services/
-│       ├── smtp.service.js    # SMTP email sending (nodemailer)
-│       └── imap.service.js    # IMAP email receiving & spam lookup (imap + mailparser)
+│       ├── smtp.service.js    # SMTP sending, validation, threading & attachments
+│       └── imap.service.js    # IMAP fetching, Gmail categories & Spam discovery
 └── public/
-    ├── index.html             # Web UI layout
+    ├── index.html             # App shell & modals
     ├── css/
-    │   └── styles.css         # Stylesheet
+    │   └── styles.css         # Light & Dark design tokens & layout
     └── js/
-        ├── main.js            # App bootstrap, tabs & shortcuts
-        ├── auth.js            # PIN gate UI & session handling
-        ├── compose.js         # Send form & sender defaults
-        ├── inbox.js           # Inbox/Spam listing, categories & pagination
+        ├── main.js            # Bootstrap & keyboard shortcuts
+        ├── theme.js           # Light / Dark mode switch & persistence
+        ├── auth.js            # PIN unlock overlay
+        ├── inbox.js           # Mailbox list, search & pagination
         ├── modal.js           # Reading pane & HTML sanitization
-        ├── reply.js           # Inline Reply / Reply All & alias detection
-        └── utils.js           # Shared formatting, escaping & toast helpers
+        ├── reply.js           # Inline Reply / Reply All & alias matching
+        ├── compose.js         # Single Compose with Cc/Bcc & visual HTML editor
+        ├── bulk.js            # Bulk Send, CSV import, auto-match & visual editor
+        └── utils.js           # Formatting, escaping & toast helpers
 ```
+
+---
 
 ## Prerequisites
 
-- Node.js installed (v14 or higher recommended)
-- An email account with SMTP and IMAP access
-- For Gmail: App Password (see setup instructions below)
+* **Node.js** v18 or higher
+* An email account with SMTP and IMAP enabled
+* For **Gmail**: enable 2-Step Verification and generate an [App Password](https://myaccount.google.com/apppasswords)
 
-## Installation
+## Setup & Installation
 
-### Step 1: Install Dependencies
-```bash
-npm install
-```
-
-### Step 2: Configure Environment Variables
-
-1. **Copy the example environment file:**
+1. **Install dependencies**
    ```bash
-   # On Windows (PowerShell)
+   npm install
+   ```
+
+2. **Create `.env` from `.env.example`**
+   ```bash
+   # Windows (PowerShell)
    Copy-Item .env.example .env
-   
-   # On Linux/Mac
+
+   # macOS / Linux
    cp .env.example .env
    ```
 
-2. **Edit the `.env` file with your credentials:**
+3. **Configure `.env`**
    ```env
-   SMTP_HOST=smtp.gmail.com
-   SMTP_PORT=587
-   SMTP_SECURE=false
+   SENDER_NAME=Your Name
+   ACCESS_PIN=123456
+
+   # Gmail SMTP/IMAP hosts, ports, and TLS are defaulted automatically in src/config/env.js
    SMTP_USER=your-email@gmail.com
-   SMTP_PASS=your-app-password
-   
-   IMAP_HOST=imap.gmail.com
-   IMAP_PORT=993
-   IMAP_TLS=true
-   IMAP_USER=your-email@gmail.com
-   IMAP_PASS=your-app-password
+   SMTP_PASS=your16charapppassword
+
+   # Optional: custom "Send mail as" aliases (comma-separated)
+   # SMTP_FROM=hello@yourdomain.com
+   # SENDER_ALIASES=hello@yourdomain.com,support@yourdomain.com
    ```
+   > For Gmail custom-domain aliases, make sure each alias is verified under **Gmail Settings → Accounts and Import → Send mail as**.
 
-3. **Important:** Never commit your `.env` file to version control! It's already in `.gitignore`.
-
-## Gmail Setup (Recommended)
-
-Quick Gmail setup:
-
-1. **Enable 2-Step Verification:**
-   - Go to your Google Account → Security → 2-Step Verification
-
-2. **Generate App Password:**
-   - Visit: https://myaccount.google.com/apppasswords
-   - Select "Mail" and your device
-   - Click "Generate"
-   - Copy the 16-character password
-   - Add to your `.env` file
-
-3. **Environment Variables:**
-   ```env
-   SMTP_HOST=smtp.gmail.com
-   SMTP_PORT=587
-   SMTP_SECURE=false
-   SMTP_USER=your-email@gmail.com
-   SMTP_PASS=your-16-char-app-password
-   
-   IMAP_HOST=imap.gmail.com
-   IMAP_PORT=993
-   IMAP_TLS=true
-   IMAP_USER=your-email@gmail.com
-   IMAP_PASS=your-16-char-app-password
+4. **Start the web client**
+   ```bash
+   npm start
    ```
-
-## Usage
-
-### 🌐 Web Interface (Recommended)
-
-The easiest way to use MyOwnMail is through the web interface:
-
-```bash
-npm start
-```
-
-Then open your browser to: **http://localhost:3000**
-
-**Features:**
-- 📧 **Send Tab**: Compose and send emails with HTML support
-- 📬 **Inbox Tab**: View and read received emails
-- 🎨 Beautiful, responsive design
-- ⌨️ Keyboard shortcuts: `C` (Compose), `R` (Refresh), `J`/`K` (Next/Previous message), `Esc` (Close)
+   Open **http://localhost:3000** in your browser and unlock with your 6-digit `ACCESS_PIN`.
 
 ---
 
-### 💻 Command Line Interface
+## Bulk Send CSV Format
 
-#### Option 1: Send Email Only
-```bash
-npm run send
-# or
-node src/services/smtp.service.js
-```
+The first row of any imported CSV **must** contain `name` and `email`. Any extra columns are scanned automatically and exposed as clickable `{{column}}` template variables:
 
-#### Option 2: Receive Emails Only
-```bash
-npm run receive
-# or
-node src/services/imap.service.js
-```
-
-This will fetch the latest 5 emails from your inbox.
-
-#### Option 3: Use CLI Application
-```bash
-# Show menu
-npm run cli
-
-# Send a test email
-node src/cli.js 1
-
-# Receive emails
-node src/cli.js 2
-
-# Demo both features
-node src/cli.js 3
+```csv
+name,email,company,certificate_id
+Maya Lin,maya.lin@northstar.example,Northstar,CERT-2026-01
+Daniel Park,daniel@cloudcraft.example,CloudCraft,CERT-2026-02
 ```
 
 ---
 
-## Code Examples
+## Other Providers
 
-### Sending an Email
+Override the Gmail defaults in `.env` for Outlook, Yahoo, or custom SMTP/IMAP servers:
 
-```javascript
-const sendMail = require('./src/services/smtp.service');
-
-sendMail({
-  to: 'recipient@example.com',
-  subject: 'Hello from MyOwnMail',
-  text: 'Plain text content',
-  html: '<h1>Hello!</h1><p>This is <strong>HTML</strong> content.</p>'
-})
-.then(info => console.log('Email sent:', info.messageId))
-.catch(err => console.error('Error:', err));
-```
-
-### Receiving Emails
-
-```javascript
-const receiveMail = require('./src/services/imap.service');
-
-receiveMail({ 
-  maxEmails: 10,      // Fetch up to 10 emails
-  markAsRead: false,  // Don't mark as read
-  page: 1             // Page number
-})
-.then(({ emails, total, page, totalPages }) => {
-  console.log(`Page ${page} of ${totalPages} (${total} total)`);
-  emails.forEach(email => {
-    console.log('From:', email.from);
-    console.log('Subject:', email.subject);
-    console.log('Date:', email.date);
-    console.log('Body:', email.text);
-  });
-})
-.catch(err => console.error('Error:', err));
-```
-
-## Configuration for Other Email Providers
-
-### Outlook/Hotmail
 ```env
+# Example: Outlook / Office 365
 SMTP_HOST=smtp-mail.outlook.com
 SMTP_PORT=587
+SMTP_SECURE=false
 IMAP_HOST=outlook.office365.com
 IMAP_PORT=993
+IMAP_TLS=true
 ```
 
-### Yahoo Mail
-```env
-SMTP_HOST=smtp.mail.yahoo.com
-SMTP_PORT=587
-IMAP_HOST=imap.mail.yahoo.com
-IMAP_PORT=993
+---
+
+## CLI Scripts
+
+```bash
+# Run web server
+npm start
+
+# Interactive CLI menu
+npm run cli
+node src/cli.js 1    # Send test email
+node src/cli.js 2    # Receive latest 5 emails
+node src/cli.js 3    # Send + receive demo
+
+# Run services directly
+npm run send
+npm run receive
 ```
-*Note: Yahoo requires an app password. Generate it from Account Security settings.*
 
-## Troubleshooting
-
-### "Invalid login credentials"
-- Verify your credentials in `.env` file
-- For Gmail, ensure you're using an App Password, not your regular password
-- Check if 2-Step Verification is enabled
-
-### "Connection timeout"
-- Check your internet connection
-- Verify SMTP/IMAP server addresses and ports in `.env`
-- Some networks block email ports; try a different network
-
-### "Cannot find module 'dotenv'"
-- Run: `npm install`
-
-### No emails received
-- Verify IMAP is enabled in your email account settings
-- Check if your inbox actually has emails
-- Try increasing `maxEmails` parameter
-
-### Environment variables not loading
-- Ensure `.env` file exists in project root
-- Check for typos in variable names
-- Verify `.env` file is not in `.gitignore` accidentally excluded
-
-## Security Notes
-
-⚠️ **Important Security Considerations:**
-
-- **Never commit `.env` file to version control** - It's already in `.gitignore`
-- **Never share your `.env` file** - Share `.env.example` instead
-- **Always use App Passwords** instead of account passwords
-- **Keep dependencies updated**: `npm update`
-- The `.env` file contains sensitive credentials - treat it like a password
+---
 
 ## Dependencies
 
-- **dotenv** (^16.3.1): Load environment variables from .env file
-- **express** (^4.18.2): Web server and API routes
-- **nodemailer** (^6.9.8): Send emails via SMTP
-- **imap** (^0.8.19): Connect to IMAP servers to receive emails
-- **mailparser** (^3.6.5): Parse email content and attachments
+* **dotenv** — Load configuration from `.env`
+* **express** — HTTP server & API routes
+* **nodemailer** — SMTP email sending with threading & attachments
+* **imap** — IMAP server connection & mailbox queries
+* **mailparser** — MIME email & header parsing
 
 ## License
 
 ISC
-
-## Contributing
-
-Feel free to submit issues and enhancement requests!
-
-## Author
-
-Created as a demonstration of email functionality using Node.js
-
----
-
-**Happy Mailing! 📧✨**
