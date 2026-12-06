@@ -14,7 +14,7 @@ const SESSION_COOKIE = 'myownmail_session';
 const SESSION_TTL_MS = 12 * 60 * 60 * 1000; // 12 hours
 const PIN_RATE_WINDOW_MS = 15 * 60 * 1000; // 15 minutes
 const PIN_MAX_ATTEMPTS = 5;
-const ALLOWED_CATEGORIES = new Set(['primary', 'social', 'promotions']);
+const ALLOWED_CATEGORIES = new Set(['primary', 'social', 'promotions', 'spam']);
 
 const sessions = new Map();
 const pinAttempts = new Map();

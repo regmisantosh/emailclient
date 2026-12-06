@@ -109,23 +109,89 @@ function receiveMail(options = {}) {
       });
     }
 
-    // Function to open inbox
-    function openInbox(cb) {
-      imap.openBox('INBOX', false, cb);
+    // Helper to locate Spam/Junk folder via IMAP special-use \Junk attribute or common names
+    function findSpamBox(boxes, prefix = '') {
+      let fallback = null;
+      for (const [name, box] of Object.entries(boxes || {})) {
+        const delim = box.delimiter || '/';
+        const fullName = prefix ? `${prefix}${delim}${name}` : name;
+        const attribs = (box.attribs || []).map(a => a.toLowerCase());
+
+        if (attribs.includes('\\junk')) {
+          return fullName;
+        }
+        if (!fallback && (/^(\[gmail\]|\[google mail\])\/spam$/i.test(fullName) || /^(spam|junk)$/i.test(name))) {
+          fallback = fullName;
+        }
+        if (box.children) {
+          const childMatch = findSpamBox(box.children, fullName);
+          if (childMatch) {
+            return childMatch;
+          }
+        }
+      }
+      return fallback;
+    }
+
+    // Helper to fetch a mailbox by newest-first sequence range
+    function fetchMailboxBySeq(box, label) {
+      const totalEmails = box.messages.total;
+      console.log(`📧 Total messages in ${label}: ${totalEmails}`);
+
+      if (totalEmails === 0) {
+        console.log(`No messages found in ${label}`);
+        imap.end();
+        return safeResolve({ emails: [], total: 0, page: safePage, totalPages: 0 });
+      }
+
+      const totalPagesCalc = Math.ceil(totalEmails / safeMaxEmails);
+      const endSeq = totalEmails - ((safePage - 1) * safeMaxEmails);
+      const startSeq = Math.max(1, endSeq - safeMaxEmails + 1);
+
+      if (endSeq < 1) {
+        console.log('No more emails on this page');
+        imap.end();
+        return safeResolve({ emails: [], total: totalEmails, page: safePage, totalPages: totalPagesCalc });
+      }
+
+      console.log(`📖 Fetching emails ${startSeq} to ${endSeq} from ${label} (Page ${safePage} of ${totalPagesCalc})`);
+      const fetch = imap.seq.fetch(`${startSeq}:${endSeq}`, { bodies: '', markSeen: markAsRead });
+      processFetch(fetch, totalEmails);
+    }
+
+    // Function to open a mailbox
+    function openBox(boxName, readOnly, cb) {
+      imap.openBox(boxName, readOnly, cb);
     }
 
     // When connection is ready
     imap.once('ready', () => {
       console.log('📬 Connected to IMAP server...');
 
-      openInbox((err, box) => {
+      const isGmail = /gmail\.com|googlemail\.com/i.test(config.imap.host || '');
+      const normalizedCategory = String(category || 'primary').toLowerCase();
+
+      if (normalizedCategory === 'spam') {
+        imap.getBoxes((boxErr, boxes) => {
+          const spamBoxName = (!boxErr && findSpamBox(boxes)) || (isGmail ? '[Gmail]/Spam' : 'Spam');
+          console.log(`🗑️ Opening spam folder: ${spamBoxName}`);
+
+          openBox(spamBoxName, !markAsRead, (openErr, box) => {
+            if (openErr) {
+              imap.end();
+              return safeReject(openErr);
+            }
+            fetchMailboxBySeq(box, spamBoxName);
+          });
+        });
+        return;
+      }
+
+      openBox('INBOX', !markAsRead, (err, box) => {
         if (err) {
           imap.end();
           return safeReject(err);
         }
-
-        const isGmail = /gmail\.com|googlemail\.com/i.test(config.imap.host || '');
-        const normalizedCategory = String(category || 'primary').toLowerCase();
 
         if (isGmail && ['primary', 'social', 'promotions'].includes(normalizedCategory)) {
           const rawQuery = `in:inbox category:${normalizedCategory}`;
@@ -164,28 +230,7 @@ function receiveMail(options = {}) {
           });
         } else {
           // Default behavior: fetch from INBOX by sequence range
-          const totalEmails = box.messages.total;
-          console.log(`📧 Total messages in inbox: ${totalEmails}`);
-
-          if (totalEmails === 0) {
-            console.log('No messages found in inbox');
-            imap.end();
-            return safeResolve({ emails: [], total: 0, page: safePage, totalPages: 0 });
-          }
-
-          const totalPagesCalc = Math.ceil(totalEmails / safeMaxEmails);
-          const endSeq = totalEmails - ((safePage - 1) * safeMaxEmails);
-          const startSeq = Math.max(1, endSeq - safeMaxEmails + 1);
-
-          if (endSeq < 1) {
-            console.log('No more emails on this page');
-            imap.end();
-            return safeResolve({ emails: [], total: totalEmails, page: safePage, totalPages: totalPagesCalc });
-          }
-
-          console.log(`📖 Fetching emails ${startSeq} to ${endSeq} (Page ${safePage} of ${totalPagesCalc})`);
-          const fetch = imap.seq.fetch(`${startSeq}:${endSeq}`, { bodies: '', markSeen: markAsRead });
-          processFetch(fetch, totalEmails);
+          fetchMailboxBySeq(box, 'INBOX');
         }
       });
     });

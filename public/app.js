@@ -335,7 +335,7 @@ async function fetchEmails(page = 1) {
             updatePagination(result.page, result.totalPages, result.total);
 
             if (loadedEmails.length === 0) {
-                emailList.innerHTML = '<p class="placeholder">📭 No emails found in your inbox</p>';
+                emailList.innerHTML = `<p class="placeholder">📭 No emails found in ${escapeHtml(currentCategory)}</p>`;
             } else {
                 emailList.innerHTML = loadedEmails.map((email, index) => {
                     const preview = email.text || '';
